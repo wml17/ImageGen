@@ -175,6 +175,70 @@ describe('StudioPage', () => {
     expect(mocks.creditsState.syncBalance).toHaveBeenCalledWith(4);
   });
 
+  it('成功后修改选项会清除旧结果并恢复新选项的实时提示词', async () => {
+    const user = userEvent.setup();
+    mocks.generateImage.mockResolvedValue({
+      generationId: 'g1',
+      status: 'succeeded',
+      balance: 4,
+      prompt: '旧的实际提示词',
+      result: {
+        url: 'https://signed/old-result',
+        mime: 'image/svg+xml',
+        width: 1024,
+        height: 1024,
+      },
+    });
+    renderStudio({ user: { id: 'u1' }, balance: 5 });
+
+    await user.type(screen.getByLabelText('画面主体'), '雨中的橘猫');
+    await user.click(generateButton());
+    const oldResult = await screen.findByRole('img', { name: /雨中的橘猫/ });
+    expect(oldResult).toHaveAttribute('src', 'https://signed/old-result');
+
+    await user.click(screen.getByRole('radio', { name: '水彩插画' }));
+
+    expect(screen.queryByRole('img', { name: /雨中的橘猫/ })).not.toHaveAttribute(
+      'src',
+      'https://signed/old-result',
+    );
+    expect(screen.getByRole('heading', { name: '你的专业提示词 · 实时生成' })).toBeInTheDocument();
+    const prompt = screen.getByTestId('prompt-preview');
+    expect(prompt).toHaveTextContent('水彩插画');
+    expect(prompt).not.toHaveTextContent('旧的实际提示词');
+    expect(within(screen.getByTestId('stage-meta')).getByText('水彩插画')).toBeInTheDocument();
+  });
+
+  it('提交处理中锁定全部创作单控件，避免输入与在途任务错配', async () => {
+    let resolveGeneration: ((value: unknown) => void) | undefined;
+    mocks.generateImage.mockReturnValue(
+      new Promise((resolve) => {
+        resolveGeneration = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderStudio({ user: { id: 'u1' }, balance: 5 });
+    const subject = screen.getByLabelText('画面主体');
+    const supplement = screen.getByLabelText('补充要求');
+
+    await user.type(subject, '雨中的橘猫');
+    await user.click(generateButton());
+
+    expect(subject).toBeDisabled();
+    expect(supplement).toBeDisabled();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
+
+    await act(async () => {
+      resolveGeneration?.({
+        generationId: 'g1',
+        status: 'failed',
+        balance: 5,
+        prompt: 'p',
+      });
+      await Promise.resolve();
+    });
+  });
+
   it('空主体显示错误且不调用生成接口', async () => {
     const user = userEvent.setup();
     renderStudio({ user: { id: 'u1' }, balance: 5 });
@@ -207,6 +271,66 @@ describe('StudioPage', () => {
 
     expect(mocks.creditsState.openUpgrade).toHaveBeenCalledWith('insufficient');
     expect(mocks.creditsState.syncBalance).toHaveBeenCalledWith(0);
+  });
+
+  it('网络结果不确定时保留同一请求编号重试，成功后只创建一次任务', async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import('../lib/api');
+    mocks.generateImage
+      .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 0))
+      .mockResolvedValueOnce({
+        generationId: 'g1',
+        status: 'succeeded',
+        balance: 4,
+        prompt: '实际提示词',
+        result: { url: 'https://signed/retried', mime: 'image/svg+xml', width: 1024, height: 1024 },
+      });
+    renderStudio({ user: { id: 'u1' }, balance: 5 });
+
+    await user.type(screen.getByLabelText('画面主体'), '雨中的橘猫');
+    await user.click(generateButton());
+    const retry = (await screen.findAllByRole('button', { name: /重试生成/ }))[0];
+    expect(screen.getByLabelText('画面主体')).toBeDisabled();
+    expect(screen.getAllByRole('radio')[0]).toBeDisabled();
+    await user.click(retry);
+
+    expect(await screen.findByRole('img', { name: /雨中的橘猫/ })).toHaveAttribute(
+      'src',
+      'https://signed/retried',
+    );
+    expect(mocks.generateImage).toHaveBeenCalledTimes(2);
+    expect(mocks.generateImage.mock.calls[0][0].clientRequestId).toBe(
+      mocks.generateImage.mock.calls[1][0].clientRequestId,
+    );
+    expect(mocks.creditsState.syncBalance).toHaveBeenCalledTimes(1);
+    expect(mocks.creditsState.syncBalance).toHaveBeenCalledWith(4);
+  });
+
+  it('服务端 5xx 后重试沿用同一请求编号而不是新建扣分任务', async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import('../lib/api');
+    mocks.generateImage
+      .mockRejectedValueOnce(new ApiError('REQUEST_FAILED', 503))
+      .mockResolvedValueOnce({ generationId: 'g2', status: 'pending', balance: 4, prompt: 'p' });
+    mocks.getGeneration.mockResolvedValue({
+      id: 'g2',
+      user_id: 'u1',
+      status: 'failed',
+      error_code: 'PROVIDER_FAILED',
+      prompt: 'p',
+    });
+    renderStudio({ user: { id: 'u1' }, balance: 5 });
+
+    await user.type(screen.getByLabelText('画面主体'), '雨中的橘猫');
+    await user.click(generateButton());
+    const retry = (await screen.findAllByRole('button', { name: /重试生成/ }))[0];
+    await user.click(retry);
+
+    expect(await screen.findByText('生成失败，1 积分已退回。')).toBeInTheDocument();
+    expect(mocks.generateImage).toHaveBeenCalledTimes(2);
+    expect(mocks.generateImage.mock.calls[0][0].clientRequestId).toBe(
+      mocks.generateImage.mock.calls[1][0].clientRequestId,
+    );
   });
 
   it('失败响应显示退款文案并刷新余额', async () => {
@@ -280,6 +404,76 @@ describe('StudioPage', () => {
 
     expect(screen.getByText('300 / 300')).toBeInTheDocument();
     expect(screen.getByText('500 / 500')).toBeInTheDocument();
+  });
+
+  it('按 Unicode 码点截断 emoji，而不按 UTF-16 代码单元提前截断', () => {
+    renderStudio({ user: null });
+    const subject = screen.getByLabelText('画面主体');
+    const supplement = screen.getByLabelText('补充要求');
+
+    fireEvent.change(subject, { target: { value: '😀'.repeat(310) } });
+    fireEvent.change(supplement, { target: { value: '🌊'.repeat(510) } });
+
+    expect(subject).toHaveValue('😀'.repeat(300));
+    expect(supplement).toHaveValue('🌊'.repeat(500));
+    expect(screen.getByText('300 / 300')).toBeInTheDocument();
+    expect(screen.getByText('500 / 500')).toBeInTheDocument();
+  });
+
+  it('轮询暂时读取失败时继续查询同一任务，恢复成功后不新建任务也不误退款', async () => {
+    vi.useFakeTimers();
+    const { ApiError } = await import('../lib/api');
+    mocks.generateImage.mockResolvedValue({
+      generationId: 'g1',
+      status: 'pending',
+      balance: 4,
+      prompt: 'server prompt',
+    });
+    mocks.getGeneration
+      .mockRejectedValueOnce(new ApiError('LOAD_FAILED', 0))
+      .mockResolvedValueOnce({
+        id: 'g1',
+        user_id: 'u1',
+        status: 'succeeded',
+        result_width: 1024,
+        result_height: 1024,
+        result_mime: 'image/svg+xml',
+        prompt: 'server prompt',
+      });
+    mocks.signImageUrl.mockResolvedValue({ url: 'https://signed/recovered', expiresIn: 600 });
+    renderStudio({ user: { id: 'u1' }, balance: 5 });
+
+    fireEvent.change(screen.getByLabelText('画面主体'), { target: { value: '雨中的橘猫' } });
+    fireEvent.click(generateButton());
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mocks.generateImage).toHaveBeenCalledTimes(1);
+    expect(mocks.getGeneration).toHaveBeenCalledTimes(1);
+    expect(mocks.creditsState.syncBalance).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('生成失败，1 积分已退回。')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /正在生成/ })[0]).toBeDisabled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mocks.generateImage).toHaveBeenCalledTimes(1);
+    expect(mocks.getGeneration).toHaveBeenCalledTimes(2);
+    expect(mocks.getGeneration).toHaveBeenCalledWith('g1');
+    expect(mocks.signImageUrl).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('img', { name: /雨中的橘猫/ })).toHaveAttribute(
+      'src',
+      'https://signed/recovered',
+    );
+    expect(mocks.creditsState.syncBalance).toHaveBeenCalledTimes(1);
+    expect(mocks.creditsState.refresh).not.toHaveBeenCalled();
   });
 
   it('pending 轮询按 2 秒继续，并在卸载后取消计时器', async () => {

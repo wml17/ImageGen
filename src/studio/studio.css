@@ -157,6 +157,18 @@
   border-color: var(--ink-border-strong);
 }
 
+.choice.is-disabled {
+  cursor: not-allowed;
+}
+
+.choice.is-disabled .choice-chip {
+  opacity: 0.55;
+}
+
+.choice.is-disabled:hover .choice-chip {
+  border-color: var(--ink-border);
+}
+
 .choice-input:checked + .choice-chip {
   border-color: var(--ink-accent);
   background: rgb(209 255 87 / 8%);
@@ -240,6 +252,11 @@
 .field-block textarea:focus {
   border-color: var(--ink-accent);
   outline: none;
+}
+
+.field-block textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .studio-stage-panel {

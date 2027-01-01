@@ -150,14 +150,21 @@ export function StudioPage() {
             return;
           }
 
-          if (error.code === 'NETWORK_ERROR') {
-            dispatch({ type: 'FAILED', code: 'NETWORK_ERROR', terminal: false });
+          // A validation rejection proves that no task was reserved. Network,
+          // timeout, rate-limit and server errors remain uncertain: retain the
+          // request id so every retry is idempotent on the server.
+          if (error.status === 400) {
+            dispatch({ type: 'FAILED', code: 'GENERIC_FAILURE', terminal: true });
             return;
           }
+          dispatch({ type: 'FAILED', code: 'NETWORK_ERROR', terminal: false });
+          return;
         }
 
-        dispatch({ type: 'FAILED', code: 'GENERIC_FAILURE', terminal: true });
-        void refresh();
+        // An unexpected exception is not proof that the server did not create
+        // or finish the task. Keep the same request id and require an explicit
+        // idempotent retry instead of silently starting a second charged task.
+        dispatch({ type: 'FAILED', code: 'NETWORK_ERROR', terminal: false });
       }
     },
     [locale, navigate, openUpgrade, refresh, syncBalance],
@@ -179,7 +186,10 @@ export function StudioPage() {
       return;
     }
 
-    if (balance === 0) {
+    // An outstanding request id represents a task that may already own the
+    // last reserved credit. Retrying it is idempotent and must not be blocked
+    // by a stale zero balance in this browser.
+    if (balance === 0 && !state.task.requestId) {
       openUpgrade('insufficient');
       return;
     }
@@ -234,14 +244,12 @@ export function StudioPage() {
         }
 
         timer = window.setTimeout(tick, 2000);
-      } catch (error) {
+      } catch {
         if (disposed) return;
-        if (error instanceof ApiError && error.code === 'NETWORK_ERROR') {
-          timer = window.setTimeout(tick, 2000);
-          return;
-        }
-        dispatch({ type: 'FAILED', code: 'POLL_FAILED', terminal: true });
-        void refresh();
+        // Reading a task can fail transiently after the server has already
+        // reserved a credit. Keep polling the same generation id; only the
+        // persisted terminal row may clear task identity or trigger a refund.
+        timer = window.setTimeout(tick, 2000);
       }
     };
 
@@ -278,6 +286,8 @@ export function StudioPage() {
   }, [state.task.generationId, state.task.prompt, state.task.result]);
 
   const busy = state.task.phase === 'submitting' || state.task.phase === 'polling';
+  const locked =
+    busy || (state.task.phase === 'failed' && state.task.requestId !== null);
   const buttonText = busy
     ? t('studio.generating')
     : state.task.errorCode === 'NETWORK_ERROR'
@@ -345,6 +355,7 @@ export function StudioPage() {
               value={state.input.imageType}
               options={choiceProps.imageType.options}
               onChange={setField('imageType')}
+              disabled={locked}
               requiredMark={t('studio.required')}
               error={state.errors.imageType ? t(errorMessageKey(state.errors.imageType, 'imageType')) : undefined}
             />
@@ -355,6 +366,7 @@ export function StudioPage() {
               value={state.input.ratio}
               options={choiceProps.ratio.options}
               onChange={setField('ratio')}
+              disabled={locked}
               requiredMark={t('studio.required')}
               ratio
               error={state.errors.ratio ? t(errorMessageKey(state.errors.ratio, 'ratio')) : undefined}
@@ -366,6 +378,7 @@ export function StudioPage() {
               value={state.input.style}
               options={choiceProps.style.options}
               onChange={setField('style')}
+              disabled={locked}
               requiredMark={t('studio.singleSelect')}
               error={state.errors.style ? t(errorMessageKey(state.errors.style, 'style')) : undefined}
             />
@@ -376,6 +389,7 @@ export function StudioPage() {
               value={state.input.scene}
               options={choiceProps.scene.options}
               onChange={setField('scene')}
+              disabled={locked}
               requiredMark={t('studio.singleSelect')}
               error={state.errors.scene ? t(errorMessageKey(state.errors.scene, 'scene')) : undefined}
             />
@@ -386,6 +400,7 @@ export function StudioPage() {
               value={state.input.whitespace}
               options={choiceProps.whitespace.options}
               onChange={setField('whitespace')}
+              disabled={locked}
               requiredMark={t('studio.singleSelect')}
               error={state.errors.whitespace ? t(errorMessageKey(state.errors.whitespace, 'whitespace')) : undefined}
             />
@@ -400,12 +415,14 @@ export function StudioPage() {
                 id={subjectId}
                 ref={subjectRef}
                 rows={3}
-                maxLength={300}
                 value={state.input.subject}
+                disabled={locked}
                 placeholder={t('studio.subjectPlaceholder')}
                 aria-describedby={`${subjectCountId}${state.errors.subject ? ` ${subjectId}-error` : ''}`}
                 aria-invalid={state.errors.subject ? true : undefined}
-                onChange={(event) => setField('subject')(event.target.value)}
+                onChange={(event) =>
+                  setField('subject')([...event.target.value].slice(0, 300).join(''))
+                }
               />
               {state.errors.subject && (
                 <p className="field-error" id={`${subjectId}-error`} role="alert">
@@ -424,12 +441,14 @@ export function StudioPage() {
                 id={supplementId}
                 ref={supplementRef}
                 rows={3}
-                maxLength={500}
                 value={state.input.supplement}
+                disabled={locked}
                 placeholder={t('studio.supplementPlaceholder')}
                 aria-describedby={`${supplementCountId}${state.errors.supplement ? ` ${supplementId}-error` : ''}`}
                 aria-invalid={state.errors.supplement ? true : undefined}
-                onChange={(event) => setField('supplement')(event.target.value)}
+                onChange={(event) =>
+                  setField('supplement')([...event.target.value].slice(0, 500).join(''))
+                }
               />
               {state.errors.supplement && (
                 <p className="field-error" id={`${supplementId}-error`} role="alert">

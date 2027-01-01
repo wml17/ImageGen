@@ -15,6 +15,7 @@ interface ChoiceGroupProps<T extends string> {
   requiredMark?: string;
   error?: string;
   ratio?: boolean;
+  disabled?: boolean;
 }
 
 export function ChoiceGroup<T extends string>({
@@ -26,6 +27,7 @@ export function ChoiceGroup<T extends string>({
   requiredMark,
   error,
   ratio = false,
+  disabled = false,
 }: ChoiceGroupProps<T>) {
   const groupId = useId();
   const errorId = `${groupId}-error`;
@@ -54,13 +56,17 @@ export function ChoiceGroup<T extends string>({
               : undefined;
 
           return (
-            <label className={`choice${checked ? ' is-selected' : ''}`} key={option.id}>
+            <label
+              className={`choice${checked ? ' is-selected' : ''}${disabled ? ' is-disabled' : ''}`}
+              key={option.id}
+            >
               <input
                 className="choice-input"
                 type="radio"
                 name={name}
                 value={option.id}
                 checked={checked}
+                disabled={disabled}
                 onChange={() => onChange(option.id)}
               />
               <span className="choice-chip">

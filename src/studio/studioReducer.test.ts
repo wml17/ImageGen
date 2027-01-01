@@ -145,4 +145,66 @@ describe('studioReducer', () => {
     expect(reset.input.subject).toBe('一只猫');
     expect(reset.task).toMatchObject({ phase: 'idle', requestId: null, result: null });
   });
+
+  it('SET_FIELD invalidates a succeeded task so old results never mix with new input', () => {
+    const succeeded = studioReducer(createInitialStudioState(DEFAULT_INPUT), {
+      type: 'SUCCEEDED',
+      response: {
+        generationId: 'g-1',
+        status: 'succeeded',
+        prompt: 'actual prompt',
+        result: {
+          url: 'https://signed/image',
+          width: 1024,
+          height: 1024,
+          mime: 'image/svg+xml',
+        },
+      },
+    });
+
+    const edited = studioReducer(succeeded, {
+      type: 'SET_FIELD',
+      field: 'style',
+      value: 'watercolor',
+    });
+
+    expect(edited.input.style).toBe('watercolor');
+    expect(edited.task).toEqual({
+      phase: 'idle',
+      requestId: null,
+      generationId: null,
+      prompt: null,
+      result: null,
+      errorCode: null,
+    });
+  });
+
+  it('SET_FIELD invalidates a confirmed failure but never an uncertain outstanding request', () => {
+    const confirmedFailure = studioReducer(createInitialStudioState(DEFAULT_INPUT), {
+      type: 'FAILED',
+      code: 'FAILED_REFUNDED',
+      terminal: true,
+    });
+    const afterConfirmed = studioReducer(confirmedFailure, {
+      type: 'SET_FIELD',
+      field: 'subject',
+      value: '新主体',
+    });
+    expect(afterConfirmed.task.phase).toBe('idle');
+
+    const uncertain = studioReducer(
+      studioReducer(createInitialStudioState(DEFAULT_INPUT), {
+        type: 'SUBMIT_STARTED',
+        requestId: '10000000-0000-0000-0000-000000000001',
+      }),
+      { type: 'FAILED', code: 'NETWORK_ERROR', terminal: false },
+    );
+    const afterUncertain = studioReducer(uncertain, {
+      type: 'SET_FIELD',
+      field: 'subject',
+      value: '不应生效',
+    });
+    expect(afterUncertain.task).toBe(uncertain.task);
+    expect(afterUncertain.task.requestId).toBe('10000000-0000-0000-0000-000000000001');
+  });
 });

@@ -61,17 +61,27 @@ function clearFieldError(
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
   switch (action.type) {
-    case 'SET_FIELD':
+    case 'SET_FIELD': {
+      // A completed task describes an older snapshot of the form. Once the
+      // user edits any field, return to the live preview so an old image or
+      // server prompt can never be shown with the new options. Tasks that are
+      // still outstanding (including an uncertain network result) stay locked.
+      const terminalTask =
+        state.task.phase === 'succeeded' ||
+        (state.task.phase === 'failed' && state.task.requestId === null);
       return {
         ...state,
         input: { ...state.input, [action.field]: action.value },
         errors: clearFieldError(state.errors, action.field),
+        task: terminalTask ? IDLE_TASK : state.task,
       };
+    }
 
     case 'REPLACE_INPUT':
       return {
         ...state,
         input: action.input,
+        task: IDLE_TASK,
         errors: {},
       };
 

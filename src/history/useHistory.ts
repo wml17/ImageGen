@@ -3,19 +3,20 @@ import { useAuth } from '../auth/AuthProvider';
 import { useCredits } from '../credits/CreditsProvider';
 import { getGeneration, listGenerations, signImageUrl } from '../lib/api';
 import type { GenerationRow } from '../lib/types';
+import { toHistoryItem, type HistoryItem } from './types';
 
 const ACTIVE = new Set<GenerationRow['status']>(['pending', 'processing']);
 const POLL_MS = 2000;
 const MAX_SIGNING_REQUESTS = 3;
 
-function newestFirst(items: GenerationRow[]): GenerationRow[] {
+function newestFirst(items: HistoryItem[]): HistoryItem[] {
   return [...items].sort(
-    (left, right) => Date.parse(right.created_at) - Date.parse(left.created_at),
+    (left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt),
   );
 }
 
 export interface HistoryController {
-  rows: GenerationRow[];
+  rows: HistoryItem[];
   urls: Record<string, string>;
   imageErrors: Record<string, boolean>;
   loading: boolean;
@@ -28,7 +29,7 @@ export function useHistory(): HistoryController {
   const { user } = useAuth();
   const { refresh: refreshCredits } = useCredits();
   const userId = user?.id ?? null;
-  const [rows, setRows] = useState<GenerationRow[]>([]);
+  const [rows, setRows] = useState<HistoryItem[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(Boolean(userId));
@@ -65,7 +66,7 @@ export function useHistory(): HistoryController {
     void listGenerations()
       .then((data) => {
         if (cancelled || epoch !== epochRef.current) return;
-        setRows(newestFirst(data));
+        setRows(newestFirst(data.map(toHistoryItem)));
       })
       .catch(() => {
         if (cancelled || epoch !== epochRef.current) return;
@@ -113,7 +114,7 @@ export function useHistory(): HistoryController {
       .filter(
         (row) =>
           row.status === 'succeeded' &&
-          Boolean(row.result_path) &&
+          row.hasResult &&
           !urls[row.id] &&
           !imageErrors[row.id] &&
           !signingIdsRef.current.has(row.id),
@@ -157,12 +158,13 @@ export function useHistory(): HistoryController {
       const settled = await Promise.allSettled(ids.map((id) => getGeneration(id)));
       if (cancelled || !aliveRef.current || epoch !== epochRef.current) return;
 
-      const updates = new Map<string, GenerationRow>();
+      const updates = new Map<string, HistoryItem>();
       let becameTerminal = false;
       settled.forEach((result) => {
         if (result.status !== 'fulfilled') return;
-        updates.set(result.value.id, result.value);
-        if (!ACTIVE.has(result.value.status)) becameTerminal = true;
+        const item = toHistoryItem(result.value);
+        updates.set(item.id, item);
+        if (!ACTIVE.has(item.status)) becameTerminal = true;
       });
 
       if (updates.size > 0) {

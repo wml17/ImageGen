@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider';
 import type { GenerationRow } from '../lib/types';
 import { HistoryPage } from './HistoryPage';
+import { toHistoryItem } from './types';
 
 const api = vi.hoisted(() => ({
   listGenerations: vi.fn(),
@@ -94,6 +95,23 @@ afterEach(() => {
 });
 
 describe('HistoryPage', () => {
+  it('maps database rows to a narrow history DTO without internal metadata', () => {
+    const mapped = toHistoryItem(rows[2]);
+    expect(mapped).toMatchObject({
+      id: 'success-1',
+      subject: '雨夜霓虹下的红色雨伞',
+      promptVersion: '2027-01-01.9',
+      hasResult: true,
+      createdAt: '2027-01-03T10:00:00.000Z',
+    });
+    for (const internalKey of [
+      'user_id', 'client_request_id', 'request_fingerprint', 'provider_job_id',
+      'attempt_count', 'lease_expires_at', 'reserved_credits', 'provider_mode', 'result_path',
+    ]) {
+      expect(mapped).not.toHaveProperty(internalKey);
+    }
+  });
+
   it('shows a loading skeleton while the private list is pending', async () => {
     let resolveList: ((value: GenerationRow[]) => void) | undefined;
     api.listGenerations.mockReturnValueOnce(new Promise((resolve) => { resolveList = resolve; }));

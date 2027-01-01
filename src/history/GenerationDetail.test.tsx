@@ -2,19 +2,18 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider';
-import type { GenerationRow } from '../lib/types';
 import { GenerationDetail } from './GenerationDetail';
+import type { HistoryItem } from './types';
 
 const signImageUrlMock = vi.hoisted(() => vi.fn());
 vi.mock('../lib/api', () => ({ signImageUrl: signImageUrlMock }));
 
-const base: GenerationRow = {
-  id: 'g-detail', user_id: 'u1', client_request_id: 'r1', request_fingerprint: 'f1', status: 'succeeded',
-  image_type: 'product_showcase', ratio: '3:4', style: 'photorealistic', scene: 'studio_solid', whitespace: 'bottom_body',
-  subject: '白瓷茶壶', supplement: '', prompt_locale: 'zh', prompt: '一张白瓷茶壶的棚拍图。', prompt_version: '2027-01-01.1',
-  reserved_credits: 1, provider_mode: 'mock', provider_job_id: null, attempt_count: 1, lease_expires_at: null, error_code: null,
-  result_path: 'u1/g-detail.svg', result_mime: 'image/svg+xml', result_width: 960, result_height: 1280,
-  created_at: '2027-01-01T10:00:00.000Z', started_at: null, finished_at: '2027-01-01T10:01:00.000Z',
+const base: HistoryItem = {
+  id: 'g-detail', status: 'succeeded',
+  imageType: 'product_showcase', ratio: '3:4', style: 'photorealistic', scene: 'studio_solid', whitespace: 'bottom_body',
+  subject: '白瓷茶壶', supplement: '', prompt: '一张白瓷茶壶的棚拍图。', promptVersion: '2027-01-01.1',
+  hasResult: true, resultMime: 'image/svg+xml', resultWidth: 960, resultHeight: 1280, errorCode: null,
+  createdAt: '2027-01-01T10:00:00.000Z', startedAt: null, finishedAt: '2027-01-01T10:01:00.000Z',
 };
 
 beforeEach(() => {
@@ -25,7 +24,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } });
 });
 
-function renderDetail(row: GenerationRow, extra: { imageUrl?: string; imageLoading?: boolean; imageError?: boolean } = {}) {
+function renderDetail(row: HistoryItem, extra: { imageUrl?: string; imageLoading?: boolean; imageError?: boolean } = {}) {
   const onClose = vi.fn();
   const props = {
     row,
@@ -68,6 +67,7 @@ describe('GenerationDetail', () => {
     await waitFor(() => expect(signImageUrlMock).toHaveBeenCalledWith('g-detail', true));
     await waitFor(() => expect(anchorClick).toHaveBeenCalledTimes(1));
     expect(anchorClick.mock.instances[0]).toBeInstanceOf(HTMLAnchorElement);
+    expect((anchorClick.mock.instances[0] as HTMLAnchorElement).download).toBe('inkglow-g-detail.svg');
     anchorClick.mockRestore();
   });
 
@@ -87,7 +87,7 @@ describe('GenerationDetail', () => {
   });
 
   it('shows refund state for failure and offers no download', () => {
-    renderDetail({ ...base, status: 'failed', result_path: null, error_code: 'PROVIDER_FAILED' });
+    renderDetail({ ...base, status: 'failed', hasResult: false, errorCode: 'PROVIDER_FAILED' });
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getAllByText('生成失败').length).toBeGreaterThan(0);
     expect(within(dialog).getByText('积分已退回')).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe('GenerationDetail', () => {
     ['pending', '排队中'],
     ['processing', '生成中'],
   ] as const)('shows %s progress without a download action', (status, label) => {
-    renderDetail({ ...base, status, result_path: null });
+    renderDetail({ ...base, status, hasResult: false });
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getAllByText(label).length).toBeGreaterThan(0);
     expect(within(dialog).queryByRole('button', { name: '下载原图' })).not.toBeInTheDocument();

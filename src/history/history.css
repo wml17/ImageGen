@@ -243,7 +243,8 @@
 .history-card-error button,
 .history-state button,
 .history-detail button:not(.history-detail-close) {
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -404,7 +405,7 @@
 
 .history-detail-prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .history-detail-prompt-head h3 { margin: 0; }
-.history-detail-prompt-head button { min-height: 36px !important; padding: 0 10px !important; font-size: var(--text-xs); }
+.history-detail-prompt-head button { min-width: 44px; min-height: 44px !important; padding: 0 12px !important; font-size: var(--text-xs); }
 .history-detail-prompt-text { max-height: 220px; margin: 0; padding: 13px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: #10110e; color: #d6d1c3; font-family: var(--font-mono); font-size: 0.74rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .history-detail-facts { margin: 0 0 22px; padding: 13px 0; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }

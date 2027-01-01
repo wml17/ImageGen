@@ -1,10 +1,11 @@
 import { OPTIONS } from '../../supabase/functions/_shared/prompt-core/index.ts';
 import { useI18n } from '../i18n/I18nProvider';
-import type { GenerationRow, GenerationStatus } from '../lib/types';
+import type { GenerationStatus } from '../lib/types';
 import { formatHistoryDate, optionLabel } from './format';
+import type { HistoryItem } from './types';
 
 interface GenerationCardProps {
-  row: GenerationRow;
+  row: HistoryItem;
   imageUrl?: string;
   imageLoading: boolean;
   imageError: boolean;
@@ -30,7 +31,7 @@ export function GenerationCard({
   const { locale, t } = useI18n();
   const status = STATUS[row.status];
   const styleLabel = optionLabel(OPTIONS.style, row.style, locale);
-  const dateLabel = formatHistoryDate(row.created_at, locale);
+  const dateLabel = formatHistoryDate(row.createdAt, locale);
   const ratioAspect = row.ratio.replace(':', ' / ');
   const imageAlt = t('studio.stageResultAlt', { subject: row.subject });
 
@@ -54,8 +55,8 @@ export function GenerationCard({
               alt={imageAlt}
               loading="lazy"
               decoding="async"
-              width={row.result_width ?? undefined}
-              height={row.result_height ?? undefined}
+              width={row.resultWidth ?? undefined}
+              height={row.resultHeight ?? undefined}
             />
           ) : (
             <span className="history-card-placeholder" aria-hidden="true">

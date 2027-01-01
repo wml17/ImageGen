@@ -3,16 +3,26 @@ import { createPortal } from 'react-dom';
 import { OPTIONS } from '../../supabase/functions/_shared/prompt-core/index.ts';
 import { useI18n } from '../i18n/I18nProvider';
 import { signImageUrl } from '../lib/api';
-import type { GenerationRow } from '../lib/types';
 import { formatHistoryDate, optionLabel } from './format';
+import type { HistoryItem } from './types';
 
 interface GenerationDetailProps {
-  row: GenerationRow;
+  row: HistoryItem;
   imageUrl?: string;
   imageLoading: boolean;
   imageError: boolean;
   onClose: () => void;
   onRetryImage: () => void;
+}
+
+function downloadExtension(mime: string | null): string {
+  switch (mime) {
+    case 'image/svg+xml': return 'svg';
+    case 'image/jpeg': return 'jpg';
+    case 'image/webp': return 'webp';
+    case 'image/png': return 'png';
+    default: return 'bin';
+  }
 }
 
 export function GenerationDetail({
@@ -106,7 +116,7 @@ export function GenerationDetail({
       const { url } = await signImageUrl(row.id, true);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `inkglow-${row.id}.${row.result_mime === 'image/svg+xml' ? 'svg' : 'png'}`;
+      anchor.download = `inkglow-${row.id}.${downloadExtension(row.resultMime)}`;
       anchor.rel = 'noopener';
       anchor.style.display = 'none';
       document.body.appendChild(anchor);
@@ -121,7 +131,7 @@ export function GenerationDetail({
   const imageAlt = t('studio.stageResultAlt', { subject: row.subject });
   const ratioAspect = row.ratio.replace(':', ' / ');
   const options = [
-    [t('studio.imageType'), optionLabel(OPTIONS.imageType, row.image_type, locale)],
+    [t('studio.imageType'), optionLabel(OPTIONS.imageType, row.imageType, locale)],
     [t('studio.ratio'), row.ratio],
     [t('studio.style'), optionLabel(OPTIONS.style, row.style, locale)],
     [t('studio.scene'), optionLabel(OPTIONS.scene, row.scene, locale)],
@@ -160,7 +170,7 @@ export function GenerationDetail({
                   <button type="button" onClick={onRetryImage}>{t('common.retry')}</button>
                 </div>
               ) : imageUrl ? (
-                <img className="history-detail-image" src={imageUrl} alt={imageAlt} width={row.result_width ?? undefined} height={row.result_height ?? undefined} />
+                <img className="history-detail-image" src={imageUrl} alt={imageAlt} width={row.resultWidth ?? undefined} height={row.resultHeight ?? undefined} />
               ) : (
                 <div className="history-detail-image-state" role="status">
                   <span className="history-detail-spinner" aria-hidden="true">✦</span><p>{imageLoading ? t('history.signingImage') : t('history.signingImage')}</p>
@@ -214,8 +224,8 @@ export function GenerationDetail({
             </div>
 
             <dl className="history-detail-facts">
-              <div><dt>{t('history.detailCreatedAt')}</dt><dd>{formatHistoryDate(row.created_at, locale)}</dd></div>
-              <div><dt>{t('history.detailTemplate')}</dt><dd>{row.prompt_version}</dd></div>
+              <div><dt>{t('history.detailCreatedAt')}</dt><dd>{formatHistoryDate(row.createdAt, locale)}</dd></div>
+              <div><dt>{t('history.detailTemplate')}</dt><dd>{row.promptVersion}</dd></div>
             </dl>
 
             {row.status === 'failed' && (

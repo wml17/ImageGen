@@ -18,6 +18,7 @@ import { ResultStage } from './ResultStage';
 import {
   createInitialStudioState,
   studioReducer,
+  type SubmissionSnapshot,
   type StudioAction,
 } from './studioReducer';
 import './studio.css';
@@ -111,11 +112,25 @@ export function StudioPage() {
   }, []);
 
   const submitGeneration = useCallback(
-    async (input: GenerationInput, requestId: string) => {
-      dispatch({ type: 'SUBMIT_STARTED', requestId });
+    async (submission: SubmissionSnapshot) => {
+      const { requestId, input, locale: submissionLocale } = submission;
+      dispatch({
+        type: 'SUBMIT_STARTED',
+        requestId,
+        input,
+        locale: submissionLocale,
+      });
 
       try {
-        const response = await generateImage({ clientRequestId: requestId, locale, input });
+        // Replays of an outstanding request id must keep the exact original
+        // locale and normalized input: both participate in the server's
+        // request fingerprint, which is independent of later UI language
+        // changes.
+        const response = await generateImage({
+          clientRequestId: requestId,
+          locale: submissionLocale,
+          input,
+        });
 
         if (typeof response.balance === 'number') syncBalance(response.balance);
 
@@ -167,7 +182,7 @@ export function StudioPage() {
         dispatch({ type: 'FAILED', code: 'NETWORK_ERROR', terminal: false });
       }
     },
-    [locale, navigate, openUpgrade, refresh, syncBalance],
+    [navigate, openUpgrade, refresh, syncBalance],
   );
 
   const handleGenerate = useCallback(() => {
@@ -194,9 +209,27 @@ export function StudioPage() {
       return;
     }
 
-    const requestId = state.task.requestId ?? crypto.randomUUID();
-    void submitGeneration(validation.value, requestId);
-  }, [balance, focusField, navigate, openUpgrade, state.input, state.task.requestId, submitGeneration, user]);
+    const storedSubmission =
+      state.submission?.requestId === state.task.requestId ? state.submission : null;
+    const requestId = storedSubmission?.requestId ?? state.task.requestId ?? crypto.randomUUID();
+    const submission: SubmissionSnapshot = storedSubmission ?? {
+      requestId,
+      input: { ...validation.value },
+      locale,
+    };
+    void submitGeneration(submission);
+  }, [
+    balance,
+    focusField,
+    locale,
+    navigate,
+    openUpgrade,
+    state.input,
+    state.submission,
+    state.task.requestId,
+    submitGeneration,
+    user,
+  ]);
 
   useEffect(() => {
     if (state.task.phase !== 'polling' || !state.task.generationId) return;

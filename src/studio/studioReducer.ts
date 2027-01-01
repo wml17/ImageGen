@@ -1,6 +1,7 @@
 import type {
   FieldName,
   GenerationInput,
+  Locale,
   ValidationErrorCode,
 } from '../../supabase/functions/_shared/prompt-core/index.ts';
 import type { GenerateResponse, GenerationResult } from '../lib/types';
@@ -20,13 +21,22 @@ export interface StudioState {
   input: GenerationInput;
   task: StudioTask;
   errors: Partial<Record<FieldName, ValidationErrorCode>>;
+  // Frozen request payload for an outstanding idempotency key. Retries must
+  // replay exactly these values even if the surrounding UI language changes.
+  submission: SubmissionSnapshot | null;
+}
+
+export interface SubmissionSnapshot {
+  requestId: string;
+  input: GenerationInput;
+  locale: Locale;
 }
 
 export type StudioAction =
   | { type: 'SET_FIELD'; field: keyof GenerationInput; value: string }
   | { type: 'REPLACE_INPUT'; input: GenerationInput }
   | { type: 'SET_ERRORS'; errors: Partial<Record<FieldName, ValidationErrorCode>> }
-  | { type: 'SUBMIT_STARTED'; requestId: string }
+  | { type: 'SUBMIT_STARTED'; requestId: string; input: GenerationInput; locale: Locale }
   | { type: 'POLL_STARTED'; generationId: string; prompt: string | null }
   | { type: 'SUCCEEDED'; response: GenerateResponse }
   | { type: 'FAILED'; code: string; terminal: boolean }
@@ -46,6 +56,7 @@ export function createInitialStudioState(input: GenerationInput): StudioState {
     input,
     task: IDLE_TASK,
     errors: {},
+    submission: null,
   };
 }
 
@@ -83,6 +94,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         input: action.input,
         task: IDLE_TASK,
         errors: {},
+        submission: null,
       };
 
     case 'SET_ERRORS':
@@ -92,6 +104,11 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       return {
         ...state,
         errors: {},
+        submission: {
+          requestId: action.requestId,
+          input: { ...action.input },
+          locale: action.locale,
+        },
         task: {
           phase: 'submitting',
           requestId: action.requestId,
@@ -116,6 +133,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
     case 'SUCCEEDED':
       return {
         ...state,
+        submission: null,
         task: {
           phase: 'succeeded',
           requestId: null,
@@ -129,6 +147,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
     case 'FAILED':
       return {
         ...state,
+        submission: action.terminal ? null : state.submission,
         task: {
           phase: 'failed',
           requestId: action.terminal ? null : state.task.requestId,
@@ -140,7 +159,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       };
 
     case 'RESET_TASK':
-      return { ...state, task: IDLE_TASK };
+      return { ...state, task: IDLE_TASK, submission: null };
 
     default:
       return state;

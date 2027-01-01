@@ -16,6 +16,14 @@ function withErrors(state: StudioState): StudioState {
   };
 }
 
+function submitAction(
+  requestId = '10000000-0000-0000-0000-000000000001',
+  input = DEFAULT_INPUT,
+  locale: 'zh' | 'en' = 'zh',
+) {
+  return { type: 'SUBMIT_STARTED' as const, requestId, input, locale };
+}
+
 describe('studioReducer', () => {
   it('SET_FIELD updates a field and clears only that field error', () => {
     const state = studioReducer(withErrors(createInitialStudioState(DEFAULT_INPUT)), {
@@ -30,10 +38,7 @@ describe('studioReducer', () => {
   });
 
   it('SUBMIT_STARTED saves the request id and clears all errors', () => {
-    const state = studioReducer(withErrors(createInitialStudioState(DEFAULT_INPUT)), {
-      type: 'SUBMIT_STARTED',
-      requestId: '10000000-0000-0000-0000-000000000001',
-    });
+    const state = studioReducer(withErrors(createInitialStudioState(DEFAULT_INPUT)), submitAction());
 
     expect(state.task).toEqual({
       phase: 'submitting',
@@ -44,13 +49,15 @@ describe('studioReducer', () => {
       errorCode: null,
     });
     expect(state.errors).toEqual({});
+    expect(state.submission).toEqual({
+      requestId: '10000000-0000-0000-0000-000000000001',
+      input: DEFAULT_INPUT,
+      locale: 'zh',
+    });
   });
 
   it('POLL_STARTED keeps the same request id and stores the generation id', () => {
-    const base = studioReducer(createInitialStudioState(DEFAULT_INPUT), {
-      type: 'SUBMIT_STARTED',
-      requestId: '10000000-0000-0000-0000-000000000001',
-    });
+    const base = studioReducer(createInitialStudioState(DEFAULT_INPUT), submitAction());
     const state = studioReducer(base, {
       type: 'POLL_STARTED',
       generationId: 'g-1',
@@ -136,14 +143,15 @@ describe('studioReducer', () => {
       field: 'subject',
       value: '一只猫',
     });
-    const started = studioReducer(populated, {
-      type: 'SUBMIT_STARTED',
-      requestId: '10000000-0000-0000-0000-000000000001',
-    });
+    const started = studioReducer(populated, submitAction(
+      '10000000-0000-0000-0000-000000000001',
+      { ...DEFAULT_INPUT, subject: '一只猫' },
+    ));
     const reset = studioReducer(started, { type: 'RESET_TASK' });
 
     expect(reset.input.subject).toBe('一只猫');
     expect(reset.task).toMatchObject({ phase: 'idle', requestId: null, result: null });
+    expect(reset.submission).toBeNull();
   });
 
   it('SET_FIELD invalidates a succeeded task so old results never mix with new input', () => {
@@ -193,10 +201,7 @@ describe('studioReducer', () => {
     expect(afterConfirmed.task.phase).toBe('idle');
 
     const uncertain = studioReducer(
-      studioReducer(createInitialStudioState(DEFAULT_INPUT), {
-        type: 'SUBMIT_STARTED',
-        requestId: '10000000-0000-0000-0000-000000000001',
-      }),
+      studioReducer(createInitialStudioState(DEFAULT_INPUT), submitAction()),
       { type: 'FAILED', code: 'NETWORK_ERROR', terminal: false },
     );
     const afterUncertain = studioReducer(uncertain, {
@@ -206,5 +211,32 @@ describe('studioReducer', () => {
     });
     expect(afterUncertain.task).toBe(uncertain.task);
     expect(afterUncertain.task.requestId).toBe('10000000-0000-0000-0000-000000000001');
+    expect(afterUncertain.submission).toBe(uncertain.submission);
+  });
+
+  it('freezes the original submission payload until a confirmed terminal state', () => {
+    const original = { ...DEFAULT_INPUT, subject: '午夜雨伞', style: 'cinematic' as const };
+    const started = studioReducer(
+      createInitialStudioState(DEFAULT_INPUT),
+      submitAction('10000000-0000-0000-0000-000000000009', original, 'zh'),
+    );
+    const uncertain = studioReducer(started, {
+      type: 'FAILED',
+      code: 'NETWORK_ERROR',
+      terminal: false,
+    });
+
+    expect(uncertain.submission).toEqual({
+      requestId: '10000000-0000-0000-0000-000000000009',
+      input: original,
+      locale: 'zh',
+    });
+
+    const failed = studioReducer(uncertain, {
+      type: 'FAILED',
+      code: 'FAILED_REFUNDED',
+      terminal: true,
+    });
+    expect(failed.submission).toBeNull();
   });
 });

@@ -671,4 +671,52 @@ describe('StudioPage', () => {
     expect(mocks.signImageUrl).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('img', { name: /雨中的橘猫/ })).toHaveAttribute('src', 'https://signed/retried');
   });
+
+  it('不确定结果后切换界面语言，重试仍原样重放提交时的语言和输入指纹', async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import('../lib/api');
+    mocks.generateImage
+      .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 0))
+      .mockResolvedValueOnce({
+        generationId: 'g-locale-retry',
+        status: 'succeeded',
+        balance: 4,
+        prompt: '原始中文提示词',
+        result: {
+          url: 'https://signed/locale-retry',
+          mime: 'image/svg+xml',
+          width: 1024,
+          height: 1024,
+        },
+      });
+    renderStudio({ user: { id: 'u1' }, balance: 5 });
+
+    await user.type(screen.getByLabelText('画面主体'), '雨中的橘猫');
+    await user.click(screen.getByRole('radio', { name: '电影感' }));
+    await user.click(generateButton());
+    expect((await screen.findAllByRole('button', { name: /重试生成/ })).length).toBeGreaterThan(0);
+
+    // The global language control remains available while an outstanding
+    // idempotency key locks the form. Retry must not send an English payload
+    // under the request id originally reserved with a Chinese fingerprint.
+    await user.click(screen.getByRole('button', { name: 'toggle locale' }));
+    const retry = (await screen.findAllByRole('button', { name: /Try generating again/ }))[0];
+    await user.click(retry);
+
+    expect(await screen.findByRole('img', { name: /雨中的橘猫/ })).toHaveAttribute(
+      'src',
+      'https://signed/locale-retry',
+    );
+    expect(mocks.generateImage).toHaveBeenCalledTimes(2);
+    expect(mocks.generateImage.mock.calls[1][0]).toEqual(mocks.generateImage.mock.calls[0][0]);
+    expect(mocks.generateImage.mock.calls[0][0]).toMatchObject({
+      locale: 'zh',
+      input: { subject: '雨中的橘猫', style: 'cinematic' },
+    });
+    expect(mocks.generateImage.mock.calls[1][0].clientRequestId).toBe(
+      mocks.generateImage.mock.calls[0][0].clientRequestId,
+    );
+    expect(mocks.creditsState.syncBalance).toHaveBeenCalledTimes(1);
+    expect(mocks.creditsState.syncBalance).toHaveBeenCalledWith(4);
+  });
 });

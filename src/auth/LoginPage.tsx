@@ -106,9 +106,10 @@ export function LoginPage() {
           </p>
 
           <form onSubmit={handleSubmit} noValidate>
-            <label className="field">
-              <span>{t('auth.emailLabel')}</span>
+            <div className="field">
+              <label htmlFor="login-email">{t('auth.emailLabel')}</label>
               <input
+                id="login-email"
                 type="email"
                 name="email"
                 autoComplete="email"
@@ -116,12 +117,13 @@ export function LoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
-            </label>
+            </div>
 
-            <label className="field">
-              <span>{t('auth.passwordLabel')}</span>
+            <div className="field">
+              <label htmlFor="login-password">{t('auth.passwordLabel')}</label>
               <span className="password-row">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   name="password"
                   autoComplete={isSignIn ? 'current-password' : 'new-password'}
@@ -138,7 +140,7 @@ export function LoginPage() {
                   {showPassword ? '⊙' : '◉'}
                 </button>
               </span>
-            </label>
+            </div>
 
             <p className="field-error" role="alert">
               {fieldError ? t(fieldError) : submitError ? t(submitError) : ''}

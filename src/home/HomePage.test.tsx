@@ -82,7 +82,7 @@ describe('HomePage', () => {
 
   it('切换英文后更新标题、按钮、步骤与文档语言', () => {
     renderHome();
-    fireEvent.click(screen.getByRole('button', { name: '切换到 English' }));
+    fireEvent.click(screen.getByRole('button', { name: /切换到 English/ }));
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your imagination deserves a better image.');
     expect(screen.getAllByRole('link', { name: 'Start creating for free' }).length).toBeGreaterThanOrEqual(1);

@@ -117,7 +117,7 @@ test('英文界面、草稿刷新和生成提示词保持同一种语言', async
   const subject = 'A red umbrella beneath neon rain at night';
 
   await page.goto('/');
-  await page.getByRole('button', { name: '切换到 English', exact: true }).click();
+  await page.getByRole('button', { name: /EN · 切换到 English/ }).first().click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('imagination');
   await page.getByRole('link', { name: 'Start creating for free', exact: true }).first().click();

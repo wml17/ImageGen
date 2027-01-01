@@ -49,7 +49,7 @@ export function AppShell() {
           <button
             className="language-switch"
             type="button"
-            aria-label={t('nav.switchLanguage')}
+            aria-label={`${locale === 'zh' ? 'EN' : '中'} · ${t('nav.switchLanguage')}`}
             onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
           >
             {locale === 'zh' ? 'EN' : '中'}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
+import { CreditBadge } from '../credits/CreditBadge';
 import { useI18n } from '../i18n/I18nProvider';
 import './app.css';
 
@@ -55,16 +56,19 @@ export function AppShell() {
           </button>
 
           {user ? (
-            <button
-              className="nav-action"
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                void signOut();
-              }}
-            >
-              {t('nav.logout')}
-            </button>
+            <>
+              <CreditBadge />
+              <button
+                className="nav-action"
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void signOut();
+                }}
+              >
+                {t('nav.logout')}
+              </button>
+            </>
           ) : (
             <NavLink className="nav-action" to="/login" onClick={() => setMenuOpen(false)}>
               {t('nav.login')}

@@ -4,6 +4,7 @@
 @import '@fontsource/noto-sans-sc/700.css';
 @import '@fontsource/noto-sans-sc/800.css';
 @import './tokens.css';
+@import '../credits/credits.css';
 
 *,
 *::before,

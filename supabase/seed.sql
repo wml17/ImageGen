@@ -1,0 +1,1 @@
+-- Intentionally empty: inkglow v1 has no seed data yet.

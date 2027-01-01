@@ -161,7 +161,7 @@ export function GenerationDetail({
           </button>
         </header>
 
-        <div className="history-detail-body">
+        <div className="history-detail-body" role="region" aria-label={t('history.detailTitle')} tabIndex={0}>
           <section className="history-detail-visual" aria-label={imageAlt}>
             {row.status === 'succeeded' && (
               imageError ? (
@@ -220,7 +220,7 @@ export function GenerationDetail({
                   {copyState === 'copied' ? t('history.promptCopied') : t('history.copyPrompt')}
                 </button>
               </div>
-              <p className="history-detail-prompt-text">{row.prompt}</p>
+              <p className="history-detail-prompt-text" tabIndex={0}>{row.prompt}</p>
             </div>
 
             <dl className="history-detail-facts">

@@ -328,7 +328,7 @@
 
 .history-detail-kicker { display: block; margin-bottom: 4px; color: var(--color-accent); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; }
 .history-detail-head h2 { margin: 0; font-size: clamp(1.55rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.12; }
-.history-detail-head h2:focus { outline: none; }
+.history-detail-head h2:focus { outline: var(--focus-ring-width) solid var(--color-accent); outline-offset: var(--focus-ring-offset); border-radius: 4px; }
 .history-detail-close { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--color-border); border-radius: 50%; background: transparent; color: var(--color-text-muted); font-size: 1.5rem; }
 .history-detail-close:hover { border-color: var(--color-accent); color: var(--color-text); }
 

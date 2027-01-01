@@ -49,7 +49,14 @@ export async function waitForBalance(
   const name = english
     ? new RegExp(`Current balance: ${count} credits`)
     : new RegExp(`当前余额 ${count} 积分`);
-  await expect(page.getByRole('button', { name })).toBeVisible();
+  const badge = page.getByRole('button', { name });
+  const mobileBalance = page.locator('.studio-mobile-balance');
+  await expect.poll(async () => (await badge.isVisible()) || (await mobileBalance.isVisible())).toBe(true);
+  if (await badge.isVisible()) {
+    await expect(badge).toBeVisible();
+  } else {
+    await expect(mobileBalance).toContainText(english ? `${count} credits` : `${count} 积分`);
+  }
 }
 
 export async function waitForGeneratedImage(

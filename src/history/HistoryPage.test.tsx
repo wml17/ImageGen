@@ -148,7 +148,7 @@ describe('HistoryPage', () => {
     const user = userEvent.setup();
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     renderPage();
-    const card = await screen.findByRole('button', { name: '查看 雨夜霓虹下的红色雨伞 的详情' });
+    const card = await screen.findByRole('button', { name: /^查看 雨夜霓虹下的红色雨伞 的详情/ });
 
     await user.click(card);
     const dialog = screen.getByRole('dialog', { name: '作品详情' });
@@ -173,7 +173,7 @@ describe('HistoryPage', () => {
   it('shows failure detail without download and keeps the refund explanation visible', async () => {
     const user = userEvent.setup();
     renderPage();
-    const card = await screen.findByRole('button', { name: '查看 未完成的沙漠 的详情' });
+    const card = await screen.findByRole('button', { name: /^查看 未完成的沙漠 的详情/ });
     await user.click(card);
     const dialog = screen.getByRole('dialog', { name: '作品详情' });
     expect(within(dialog).getByText('积分已退回')).toBeInTheDocument();

@@ -148,7 +148,9 @@
 }
 
 .credits-dialog h2:focus {
-  outline: none;
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: 4px;
 }
 
 .credits-dialog-lead {

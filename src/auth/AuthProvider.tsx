@@ -68,18 +68,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error ? { errorKey: localizeAuthError(error) } : {};
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { errorKey: localizeAuthError(error) };
+    if (data?.user) setUser(data.user);
+    return {};
   }, []);
 
   const signUp = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.signUp({ email, password });
-    return error ? { errorKey: localizeAuthError(error) } : {};
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) return { errorKey: localizeAuthError(error) };
+    if (data?.user) setUser(data.user);
+    return {};
   }, []);
 
   const signOut = useCallback(async (): Promise<AuthResult> => {
     const { error } = await supabase.auth.signOut();
-    return error ? { errorKey: localizeAuthError(error) } : {};
+    if (error) return { errorKey: localizeAuthError(error) };
+    setUser(null);
+    return {};
   }, []);
 
   const value = useMemo<AuthContextValue>(

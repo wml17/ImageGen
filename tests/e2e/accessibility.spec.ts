@@ -76,7 +76,11 @@ test('生图页、升级面板和历史详情没有严重可访问性违规', as
   await waitForGeneratedImage(page, subject);
   await waitForBalance(page, 4);
 
-  await page.getByRole('button', { name: /当前余额 4 积分/ }).click();
+  const balanceButton = page.getByRole('button', { name: /当前余额 4 积分/ });
+  if (!(await balanceButton.isVisible())) {
+    await page.getByRole('button', { name: '打开导航菜单', exact: true }).click();
+  }
+  await balanceButton.click();
   const upgrade = page.getByRole('dialog');
   await expect(upgrade).toBeVisible();
   await expectNoSeriousViolations(page, 'upgrade dialog');
@@ -84,7 +88,7 @@ test('生图页、升级面板和历史详情没有严重可访问性违规', as
   await expect(upgrade).toHaveCount(0);
 
   await openHeaderLink(page, '我的作品');
-  const card = page.getByRole('button', { name: `查看 ${subject} 的详情`, exact: true });
+  const card = page.getByRole('button', { name: new RegExp(`^查看 ${subject} 的详情`) });
   await expect(card).toBeVisible();
   await card.click();
   const detail = page.getByRole('dialog');

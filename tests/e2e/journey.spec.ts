@@ -38,7 +38,7 @@ test('访客配置到登录生成、历史与详情下载', async ({ page }) => 
 
   await openHeaderLink(page, '我的作品');
   await expect(page).toHaveURL(/#\/history$/);
-  const card = page.getByRole('button', { name: `查看 ${subject} 的详情`, exact: true });
+  const card = page.getByRole('button', { name: new RegExp(`^查看 ${subject} 的详情`) });
   await expect(card).toBeVisible();
   await card.click();
 
@@ -106,7 +106,7 @@ test.describe('受保护的测试生图失败', () => {
     await waitForBalance(page, 5);
 
     await openHeaderLink(page, '我的作品');
-    const card = page.getByRole('button', { name: `查看 ${subject} 的详情`, exact: true });
+    const card = page.getByRole('button', { name: new RegExp(`^查看 ${subject} 的详情`) });
     await expect(card).toBeVisible();
     await expect(card).toContainText('积分已退回');
   });

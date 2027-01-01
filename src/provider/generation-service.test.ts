@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { DEFAULT_INPUT } from '../../supabase/functions/_shared/prompt-core/index.ts';
 import { handleGenerateRequest } from '../../supabase/functions/_shared/generation-service.ts';
+import { ProviderError } from '../../supabase/functions/_shared/provider.ts';
 
 const request = {
   clientRequestId: '10000000-0000-0000-0000-000000000001',
@@ -194,5 +195,38 @@ describe('handleGenerateRequest', () => {
     const result = await handleGenerateRequest(request, 'u1', d);
     expect(result.status).toBe(202);
     expect(d.providers.mock.generate).not.toHaveBeenCalled();
+  });
+
+  it('可重试错误会在 150ms 后重试并成功', async () => {
+    const d = deps();
+    d.providers.mock.generate
+      .mockRejectedValueOnce(new ProviderError('TIMEOUT', true))
+      .mockResolvedValueOnce({
+        bytes: new Uint8Array([1]),
+        mimeType: 'image/svg+xml',
+        width: 1024,
+        height: 1024,
+        providerJobId: 'mock:g1',
+      });
+
+    const result = await handleGenerateRequest(request, 'u1', d);
+
+    expect(result.status).toBe(201);
+    expect(d.providers.mock.generate).toHaveBeenCalledTimes(2);
+    expect(d.sleep).toHaveBeenCalledWith(150);
+  });
+
+  it('不可重试错误立即失败且不等待', async () => {
+    const d = deps();
+    d.providers.mock.generate.mockRejectedValue(
+      new ProviderError('REJECTED', false),
+    );
+
+    const result = await handleGenerateRequest(request, 'u1', d);
+
+    expect(result.status).toBe(200);
+    expect(result.body.status).toBe('failed');
+    expect(d.providers.mock.generate).toHaveBeenCalledTimes(1);
+    expect(d.sleep).not.toHaveBeenCalled();
   });
 });

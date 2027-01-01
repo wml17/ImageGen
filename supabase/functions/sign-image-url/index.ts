@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json, optionsResponse } from '../_shared/http.ts';
+import { canSignGenerationUrl } from '../_shared/sign-url-policy.ts';
 
 const ORIGINS = Deno.env.get('APP_ORIGINS') ?? 'http://127.0.0.1:4173';
 
@@ -42,13 +43,21 @@ Deno.serve(async (request) => {
 
     const { data: generation, error: rowError } = await userClient
       .from('generations')
-      .select('id, status, result_path')
+      .select('id, user_id, status, result_path')
       .eq('id', generationId)
       .single();
     if (rowError || !generation) {
       return json({ code: 'NOT_FOUND' }, 404, cors);
     }
-    if (generation.status !== 'succeeded' || !generation.result_path) {
+    const decision = canSignGenerationUrl(
+      {
+        userId: generation.user_id,
+        status: generation.status,
+        resultPath: generation.result_path,
+      },
+      authData.user.id,
+    );
+    if (!decision.allowed) {
       return json({ code: 'NOT_FOUND' }, 404, cors);
     }
 

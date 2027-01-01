@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import './logo.css';
 
 interface LogoProps {
   decorative?: boolean;

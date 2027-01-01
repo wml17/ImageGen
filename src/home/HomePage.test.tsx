@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { HomePage } from './HomePage';
 
@@ -18,6 +18,10 @@ describe('HomePage', () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.lang = '';
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('展示唯一主标题、免费创作入口与明示的演示素材', () => {
@@ -49,6 +53,31 @@ describe('HomePage', () => {
     expect(items[1]).toHaveTextContent('02');
     expect(items[2]).toHaveTextContent('得到画面');
     expect(items[2]).toHaveTextContent('03');
+  });
+
+  it('点击“看看如何生成”滚动到步骤区且不占用路由哈希', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }));
+    renderHome();
+
+    const hashBefore = window.location.hash;
+    fireEvent.click(screen.getByRole('button', { name: '看看如何生成' }));
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('how-it-works'));
+    expect(window.location.hash).toBe(hashBefore);
+  });
+
+  it('减少动态效果时立即滚动到步骤区', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    renderHome();
+
+    fireEvent.click(screen.getByRole('button', { name: '看看如何生成' }));
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
   });
 
   it('切换英文后更新标题、按钮、步骤与文档语言', () => {

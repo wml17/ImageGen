@@ -35,6 +35,14 @@ function optionLabel(imageType: ImageType, locale: 'zh' | 'en'): string {
   return OPTIONS.imageType.find((item) => item.id === imageType)?.[locale] ?? imageType;
 }
 
+function scrollToHowItWorks() {
+  const target = document.getElementById('how-it-works');
+  if (!target) return;
+
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
 export function HomePage() {
   const { t, locale, setLocale } = useI18n();
 
@@ -56,10 +64,10 @@ export function HomePage() {
                 {t('home.primaryCta')}
                 <span className="home-cta__arrow" aria-hidden="true">↗</span>
               </Link>
-              <a className="home-secondary-link" href="#how-it-works">
+              <button className="home-secondary-link" type="button" onClick={scrollToHowItWorks}>
                 {t('home.secondaryCta')}
                 <span aria-hidden="true">↓</span>
-              </a>
+              </button>
             </div>
             <p className="home-trust-note">
               <span className="home-trust-note__line" aria-hidden="true" />

@@ -1,0 +1,36 @@
+/* Shared INKGLOW aperture wordmark. */
+.ink-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--color-text);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ink-logo__aperture {
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-accent) 28%, transparent));
+}
+
+.ink-logo__wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+}
+
+.ink-logo__zh {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ink-logo__en {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--color-text-muted);
+}

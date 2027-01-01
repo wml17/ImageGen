@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "test": "vitest run --configLoader runner",
     "test:watch": "vitest --configLoader runner",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:race": "node scripts/test-last-credit-race.mjs",
+    "check:functions": "deno check supabase/functions/_shared/provider.ts supabase/functions/_shared/prompt-core/index.ts supabase/functions/generate-image/index.ts supabase/functions/sign-image-url/index.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.6",

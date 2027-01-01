@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Unit checks and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and component tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Typecheck shared code and Edge Function entries
+        run: npm run check:functions
+
+  integration:
+    name: Database, race, Edge and browser gates
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install locked dependencies and psql client
+        run: |
+          npm ci
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Start local Supabase, reset schema and export test-only values
+        shell: bash
+        run: |
+          supabase start
+          supabase db reset
+          supabase status -o env \
+            --override-name api.url=SUPABASE_URL \
+            --override-name auth.anon_key=SUPABASE_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            --override-name db.url=DATABASE_URL \
+            > /tmp/inkglow-supabase.env
+          set -a
+          source /tmp/inkglow-supabase.env
+          set +a
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_ANON_KEY"
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          test -n "$DATABASE_URL"
+          printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_ANON_KEY=%s\n' \
+            "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > .env.local
+          {
+            cat /tmp/inkglow-supabase.env
+            printf '\nIMAGE_PROVIDER=mock\nALLOW_TEST_FAILURE=1\nAPP_ORIGINS=http://127.0.0.1:4173\n'
+          } > /tmp/inkglow-functions.env
+          printf 'DATABASE_URL=%s\n' "$DATABASE_URL" >> "$GITHUB_ENV"
+
+      - name: pgTAP schema and atomic credit tests
+        run: supabase test db
+
+      - name: Two-connection last-credit race
+        run: npm run test:race
+
+      - name: Serve Edge Functions with mock provider
+        shell: bash
+        run: |
+          nohup supabase functions serve --no-verify-jwt \
+            --env-file /tmp/inkglow-functions.env \
+            > /tmp/inkglow-functions.log 2>&1 &
+          echo $! > /tmp/inkglow-functions.pid
+          for attempt in $(seq 1 60); do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' -X OPTIONS \
+              -H 'Origin: http://127.0.0.1:4173' \
+              http://127.0.0.1:54321/functions/v1/generate-image || true)
+            if [ "$status" = "204" ]; then
+              echo "Edge Functions ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/inkglow-functions.log
+          exit 1
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser journeys and accessibility checks
+        run: npm run test:e2e
+        env:
+          CI: true
+
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-evidence
+          path: |
+            playwright-report
+            test-results
+            /tmp/inkglow-functions.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop local services
+        if: always()
+        run: |
+          if [ -f /tmp/inkglow-functions.pid ]; then kill "$(cat /tmp/inkglow-functions.pid)" || true; fi
+          supabase stop --no-backup || true

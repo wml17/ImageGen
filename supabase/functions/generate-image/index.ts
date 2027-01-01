@@ -60,7 +60,10 @@ Deno.serve(async (request) => {
     );
     const response = await handleGenerateRequest(body, authData.user.id, {
       repo: new SupabaseGenerationRepository(serviceClient),
-      storage: new SupabaseImageStorage(serviceClient),
+      storage: new SupabaseImageStorage(
+        serviceClient,
+        Deno.env.get('PUBLIC_SUPABASE_URL') ?? url,
+      ),
       providers: {
         mock: injectTestFailure ? injectedFailureProvider : mockProvider,
         live: null,

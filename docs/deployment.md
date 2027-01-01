@@ -22,6 +22,7 @@
    | --- | --- | --- |
    | `IMAGE_PROVIDER` | `mock` | 必须保持，非 `mock` 会返回 503 |
    | `APP_ORIGINS` | `https://<owner>.github.io` | 可加自定义域名，英文逗号分隔；只写 origin，不带仓库路径与结尾斜杠 |
+   | `PUBLIC_SUPABASE_URL` | `https://<project-ref>.supabase.co` | 浏览器可访问的 Project URL；用于把 Edge 内部 `kong` 主机的 Storage 签名地址改写到公开项目域名 |
    | `ALLOW_TEST_FAILURE` | `0` | 生产必须为 `0` 或不设置；只有本地 CI 测试进程设为 `1` |
 
    不设置任何真实生图密钥。本地 `supabase/functions/.env.example` 默认也保持 `ALLOW_TEST_FAILURE=0`；CI 只在隔离的本地 Functions 进程中显式设为 `1`，用来注入失败并验证退款，线上不能启用。

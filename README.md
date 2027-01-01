@@ -44,7 +44,7 @@
    npx supabase@latest status
    ```
 
-   把 `status` 输出里的 API URL、匿名密钥填入 `.env.local` 的 `VITE_SUPABASE_URL` 与 `VITE_SUPABASE_ANON_KEY`。Edge Functions 运行时自动获得本地 Supabase 连接变量；`supabase/functions/.env` 已提供 `IMAGE_PROVIDER=mock`、`APP_ORIGINS=http://127.0.0.1:4173`、`ALLOW_TEST_FAILURE=0`。
+   把 `status` 输出里的 API URL、匿名密钥填入 `.env.local` 的 `VITE_SUPABASE_URL` 与 `VITE_SUPABASE_ANON_KEY`。Edge Functions 运行时自动获得本地 Supabase 连接变量；`supabase/functions/.env` 已提供 `IMAGE_PROVIDER=mock`、`APP_ORIGINS=http://127.0.0.1:4173`、`ALLOW_TEST_FAILURE=0`、`PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`。签名地址会保留 Storage 路径和令牌，但把函数容器内部的 `kong` 主机改写为该浏览器可访问的公开地址。
 
 4. 启动 Edge Functions（单独终端，保持运行）：
 

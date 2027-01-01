@@ -9,6 +9,7 @@ import type {
   ImageStorage,
   ReserveResult,
 } from './generation-service.ts';
+import { toPublicSignedUrl } from './public-url.ts';
 
 interface RpcRecord {
   id: string;
@@ -156,7 +157,10 @@ export class SupabaseGenerationRepository implements GenerationRepository {
 }
 
 export class SupabaseImageStorage implements ImageStorage {
-  constructor(private readonly service: SupabaseClient) {}
+  constructor(
+    private readonly service: SupabaseClient,
+    private readonly publicBaseUrl?: string,
+  ) {}
 
   async upload(path: string, bytes: Uint8Array, mime: string): Promise<void> {
     const { error } = await this.service.storage
@@ -170,6 +174,6 @@ export class SupabaseImageStorage implements ImageStorage {
       .from('generations')
       .createSignedUrl(path, 600, { download });
     if (error || !data?.signedUrl) throwSupabase(error);
-    return data.signedUrl;
+    return this.publicBaseUrl ? toPublicSignedUrl(data.signedUrl, this.publicBaseUrl) : data.signedUrl;
   }
 }

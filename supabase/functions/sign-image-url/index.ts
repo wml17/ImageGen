@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json, optionsResponse } from '../_shared/http.ts';
 import { canSignGenerationUrl } from '../_shared/sign-url-policy.ts';
+import { toPublicSignedUrl } from '../_shared/public-url.ts';
 
 const ORIGINS = Deno.env.get('APP_ORIGINS') ?? 'http://127.0.0.1:4173';
 
@@ -70,7 +71,11 @@ Deno.serve(async (request) => {
     if (error || !data?.signedUrl) {
       throw new Error('SIGN_FAILED');
     }
-    return json({ url: data.signedUrl, expiresIn: 600 }, 200, cors);
+    const publicUrl = toPublicSignedUrl(
+      data.signedUrl,
+      Deno.env.get('PUBLIC_SUPABASE_URL') ?? url,
+    );
+    return json({ url: publicUrl, expiresIn: 600 }, 200, cors);
   } catch {
     console.error('sign-image-url failed');
     return json({ code: 'INTERNAL_ERROR' }, 500, cors);

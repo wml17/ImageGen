@@ -36,7 +36,7 @@ export function toHistoryItem(row: GenerationRow): HistoryItem {
     whitespace: row.whitespace,
     prompt: row.prompt,
     promptVersion: row.prompt_version,
-    hasResult: Boolean(row.result_path),
+    hasResult: Boolean(row.result_mime),
     resultMime: row.result_mime,
     resultWidth: row.result_width,
     resultHeight: row.result_height,

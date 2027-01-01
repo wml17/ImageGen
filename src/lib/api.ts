@@ -5,6 +5,7 @@ import type {
   GenerateResponse,
   GenerationRow,
 } from './types';
+import { GENERATION_PUBLIC_COLUMNS } from './types';
 
 export class ApiError extends Error {
   readonly code: string;
@@ -96,7 +97,7 @@ export async function getGeneration(id: string): Promise<GenerationRow> {
     const session = await requireSession();
     const { data, error } = await supabase
       .from('generations')
-      .select('*')
+      .select(GENERATION_PUBLIC_COLUMNS)
       .eq('id', id)
       .eq('user_id', session.user.id)
       .maybeSingle<GenerationRow>();
@@ -114,7 +115,7 @@ export async function listGenerations(): Promise<GenerationRow[]> {
     const session = await requireSession();
     const { data, error } = await supabase
       .from('generations')
-      .select('*')
+      .select(GENERATION_PUBLIC_COLUMNS)
       .eq('user_id', session.user.id)
       .order('created_at', { ascending: false })
       .returns<GenerationRow[]>();

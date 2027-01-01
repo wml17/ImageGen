@@ -76,6 +76,8 @@
 
 `node scripts/test-last-credit-race.mjs` 接受 `DATABASE_URL` 环境变量，只应在本地或一次性数据库运行。脚本创建一个随机测试用户，通过正式 `reserve_generation` RPC 消耗 4 分，再并发请求最后 1 分，核对余额 0、恰好 5 个任务与 5 笔扣分流水。
 
+完整数据库、Edge Function、Playwright 与 axe 运行由 GitHub Actions 的 `integration` job 执行。开发机没有 Docker 时，这些检查只能标为待 CI 验证，不能因本地单元测试通过就视为已运行。首次 `main` CI 若在 Edge 预检超时，按 [部署手册的 CI 故障排查](docs/deployment.md#7-故障排查) 检查本地网关与函数日志。
+
 ## 目录
 
 ```text

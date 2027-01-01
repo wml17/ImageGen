@@ -25,9 +25,6 @@ vi.mock('../credits/CreditsProvider', () => ({
 function row(overrides: Partial<GenerationRow> & Pick<GenerationRow, 'id' | 'status'>): GenerationRow {
   const now = '2027-01-01T10:00:00.000Z';
   return {
-    user_id: 'user-1',
-    client_request_id: `request-${overrides.id}`,
-    request_fingerprint: `fingerprint-${overrides.id}`,
     image_type: 'marketing_poster',
     ratio: '1:1',
     style: 'cinematic',
@@ -35,16 +32,9 @@ function row(overrides: Partial<GenerationRow> & Pick<GenerationRow, 'id' | 'sta
     whitespace: 'top_title',
     subject: '雨夜霓虹下的红色雨伞',
     supplement: '不要人物',
-    prompt_locale: 'zh',
     prompt: '请创作一张用于营销海报的图片。完整提示词。',
     prompt_version: '2027-01-01.1',
-    reserved_credits: 1,
-    provider_mode: 'mock',
-    provider_job_id: null,
-    attempt_count: 0,
-    lease_expires_at: null,
     error_code: null,
-    result_path: null,
     result_mime: null,
     result_width: null,
     result_height: null,
@@ -61,13 +51,13 @@ const rows: GenerationRow[] = [
   row({
     id: 'success-1', status: 'succeeded', subject: '雨夜霓虹下的红色雨伞', ratio: '16:9', style: 'cinematic',
     prompt: '这是一条需要完整显示并且可以自动换行的最终提示词。', prompt_version: '2027-01-01.9',
-    result_path: 'user-1/success-1.svg', result_mime: 'image/svg+xml', result_width: 1280, result_height: 720,
+    result_mime: 'image/svg+xml', result_width: 1280, result_height: 720,
     created_at: '2027-01-03T10:00:00.000Z',
   }),
   row({ id: 'failed-1', status: 'failed', subject: '未完成的沙漠', error_code: 'PROVIDER_FAILED', created_at: '2027-01-02T10:00:00.000Z' }),
   row({
     id: 'success-2', status: 'succeeded', subject: '竖幅水彩花朵', ratio: '9:16', style: 'watercolor',
-    result_path: 'user-1/success-2.svg', result_mime: 'image/svg+xml', result_width: 720, result_height: 1280,
+    result_mime: 'image/svg+xml', result_width: 720, result_height: 1280,
     created_at: '2027-01-01T10:00:00.000Z',
   }),
 ];
@@ -211,9 +201,9 @@ describe('HistoryPage', () => {
 
   it('polls only active rows every two seconds, stops on terminal status, refreshes credits and cleans up', async () => {
     vi.useFakeTimers();
-    const pending = row({ id: 'live-1', status: 'pending', subject: '等待中的画面', result_path: null });
+    const pending = row({ id: 'live-1', status: 'pending', subject: '等待中的画面', result_mime: null });
     const processing = { ...pending, status: 'processing' as const };
-    const succeeded = { ...pending, status: 'succeeded' as const, result_path: 'user-1/live-1.svg', result_mime: 'image/svg+xml', result_width: 1024, result_height: 1024, finished_at: '2027-01-01T10:01:00.000Z' };
+    const succeeded = { ...pending, status: 'succeeded' as const, result_mime: 'image/svg+xml', result_width: 1024, result_height: 1024, finished_at: '2027-01-01T10:01:00.000Z' };
     api.listGenerations.mockResolvedValueOnce([pending]);
     api.getGeneration.mockResolvedValueOnce(processing).mockResolvedValueOnce(succeeded);
     const view = renderPage();
@@ -236,7 +226,7 @@ describe('HistoryPage', () => {
 
   it('cleans up a pending poll timer on unmount and keeps polling through temporary read errors', async () => {
     vi.useFakeTimers();
-    const pending = row({ id: 'slow-1', status: 'pending', result_path: null });
+    const pending = row({ id: 'slow-1', status: 'pending', result_mime: null });
     api.listGenerations.mockResolvedValueOnce([pending]);
     api.getGeneration.mockRejectedValueOnce(new Error('temporary offline')).mockResolvedValue({ ...pending, status: 'processing' });
     const view = renderPage();

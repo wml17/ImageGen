@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GenerateRequest } from './types';
+import { GENERATION_PUBLIC_COLUMNS, type GenerateRequest, type GenerationRow } from './types';
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -21,6 +21,8 @@ import {
   ApiError,
   generateImage,
   getCreditBalance,
+  getGeneration,
+  listGenerations,
   signImageUrl,
 } from './api';
 
@@ -138,5 +140,50 @@ describe('typed API client', () => {
     await expect(getCreditBalance()).resolves.toBe(5);
     expect(mocks.from).toHaveBeenCalledWith('credit_accounts');
     expect(firstEq).toHaveBeenCalledWith('user_id', 'user-1');
+  });
+
+  it('getGeneration selects only public generation columns for the current user', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session }, error: null });
+    const publicRow = { id: 'gen-1', status: 'succeeded', subject: '橘猫' } as GenerationRow;
+    const maybeSingle = vi.fn().mockResolvedValue({ data: publicRow, error: null });
+    const secondEq = vi.fn().mockReturnValue({ maybeSingle });
+    const firstEq = vi.fn().mockReturnValue({ eq: secondEq });
+    const select = vi.fn().mockReturnValue({ eq: firstEq });
+    mocks.from.mockReturnValue({ select });
+
+    await expect(getGeneration('gen-1')).resolves.toBe(publicRow);
+
+    expect(mocks.from).toHaveBeenCalledWith('generations');
+    expect(select).toHaveBeenCalledWith(GENERATION_PUBLIC_COLUMNS);
+    expect(firstEq).toHaveBeenCalledWith('id', 'gen-1');
+    expect(secondEq).toHaveBeenCalledWith('user_id', 'user-1');
+    for (const internal of [
+      'request_fingerprint',
+      'client_request_id',
+      'attempt_count',
+      'lease_expires_at',
+      'provider_job_id',
+      'result_path',
+      'reserved_credits',
+      'provider_mode',
+    ]) {
+      expect(GENERATION_PUBLIC_COLUMNS).not.toContain(internal);
+    }
+  });
+
+  it('listGenerations selects only public columns and keeps newest-first ordering', async () => {
+    mocks.getSession.mockResolvedValue({ data: { session }, error: null });
+    const publicRows = [{ id: 'gen-1', status: 'failed', subject: '橘猫' } as GenerationRow];
+    const returns = vi.fn().mockResolvedValue({ data: publicRows, error: null });
+    const order = vi.fn().mockReturnValue({ returns });
+    const firstEq = vi.fn().mockReturnValue({ order });
+    const select = vi.fn().mockReturnValue({ eq: firstEq });
+    mocks.from.mockReturnValue({ select });
+
+    await expect(listGenerations()).resolves.toBe(publicRows);
+
+    expect(select).toHaveBeenCalledWith(GENERATION_PUBLIC_COLUMNS);
+    expect(firstEq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(order).toHaveBeenCalledWith('created_at', { ascending: false });
   });
 });

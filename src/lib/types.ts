@@ -34,9 +34,6 @@ export interface GenerateResponse {
  */
 export interface GenerationRow {
   id: string;
-  user_id: string;
-  client_request_id: string;
-  request_fingerprint: string;
   status: GenerationStatus;
   image_type: GenerationInput['imageType'];
   ratio: GenerationInput['ratio'];
@@ -45,16 +42,9 @@ export interface GenerationRow {
   whitespace: GenerationInput['whitespace'];
   subject: string;
   supplement: string;
-  prompt_locale: Locale;
   prompt: string;
   prompt_version: string;
-  reserved_credits: number;
-  provider_mode: 'mock' | 'live';
-  provider_job_id: string | null;
-  attempt_count: number;
-  lease_expires_at: string | null;
   error_code: string | null;
-  result_path: string | null;
   result_mime: string | null;
   result_width: number | null;
   result_height: number | null;
@@ -62,6 +52,28 @@ export interface GenerationRow {
   started_at: string | null;
   finished_at: string | null;
 }
+
+/** Columns safe and necessary for the authenticated browser client. */
+export const GENERATION_PUBLIC_COLUMNS = [
+  'id',
+  'status',
+  'image_type',
+  'ratio',
+  'style',
+  'scene',
+  'whitespace',
+  'subject',
+  'supplement',
+  'prompt',
+  'prompt_version',
+  'error_code',
+  'result_mime',
+  'result_width',
+  'result_height',
+  'created_at',
+  'started_at',
+  'finished_at',
+].join(', ');
 
 export interface CreditAccount {
   user_id: string;

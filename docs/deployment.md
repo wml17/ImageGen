@@ -42,6 +42,8 @@
 
 两个 job 都绿才表示代码可发布。数据库、Edge、真实浏览器与 axe 不能在本机运行时，GitHub CI 就是强制验证点；不要绕过红灯发布。
 
+首次在 `main` 运行 `integration` 时，请重点确认本地 Edge 网关能从 `functions serve` 的 54321 地址响应预检。该启动方式已按当前 Supabase CLI 参数编写，但本项目的开发主机没有 Docker，尚未取得真实运行结果；若 readiness 等待超时，工作流会打印并上传 `/tmp/inkglow-functions.log`。应依据日志确认 `supabase start` 的网关与 `functions serve` 是否并存，以及函数进程中的 `SUPABASE_URL` 是否从容器内可达，再调整本地启动参数或网关 URL。不要把跳过该检查、改成 mock 浏览器测试或忽略红灯当作修复。
+
 ## 4. 发布数据库与 Edge Functions
 
 1. 在 Actions 打开 **Deploy Supabase backend** → Run workflow，选择 `main`。
@@ -82,7 +84,7 @@
 - **Pages 资源 404**：项目仓库站点默认基路径是 `/<repo>/`；设置 `VITE_BASE_PATH` 后重新运行 Pages 工作流。
 - **注册后没有 5 分**：确认 `on_auth_user_created` 触发器迁移已推送到同一项目，查看 `credit_accounts` 与 `credit_ledger`；不要手工只改余额。
 - **图片历史破图**：签名地址只有 10 分钟；重新加载或重新登录获取新签名。匿名或非本人访问应失败。
-- **CI integration 失败**：先读上传的 `playwright-evidence` 与函数日志；不要在失败时跳过迁移测试、积分竞争或 axe 后发布。
+- **CI integration 失败**：先读上传的 `playwright-evidence` 与 `/tmp/inkglow-functions.log`。若本地 Edge 预检超时，核对 `functions serve` 与 `supabase start` 的网关端口及 `SUPABASE_URL` 在 Edge 容器内的可达性；若数据库/竞争脚本失败，保留失败输出。不要在失败时跳过迁移测试、Edge、积分竞争或 axe 后发布。
 
 ## 8. 启用真实生图前的运营闸门（第一版未勾选）
 

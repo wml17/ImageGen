@@ -35,14 +35,6 @@ export function GenerationCard({
   const ratioAspect = row.ratio.replace(':', ' / ');
   const imageAlt = t('studio.stageResultAlt', { subject: row.subject });
   const statusLabel = t(status.key);
-  const accessibleLabel = [
-    t('history.openDetail', { subject: row.subject }),
-    statusLabel,
-    styleLabel,
-    row.ratio,
-    dateLabel,
-    ...(row.status === 'failed' ? [t('history.refunded')] : []),
-  ].join(' · ');
 
   return (
     <article
@@ -54,8 +46,8 @@ export function GenerationCard({
         className="history-card-open"
         type="button"
         onClick={onOpen}
-        aria-label={accessibleLabel}
       >
+        <span className="sr-only">{t('history.openDetail', { subject: row.subject })}</span>
         <span className="history-card-frame">
           {row.status === 'succeeded' && imageUrl && !imageError ? (
             <img

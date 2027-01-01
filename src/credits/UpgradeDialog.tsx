@@ -23,7 +23,7 @@ const PLANS = [
 
 function UpgradeDialogContent({ reason }: { reason: UpgradeReason }) {
   const { t } = useI18n();
-  const { closeUpgrade } = useCreditsContext();
+  const { balance, closeUpgrade } = useCreditsContext();
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -85,6 +85,16 @@ function UpgradeDialogContent({ reason }: { reason: UpgradeReason }) {
     reason === 'insufficient'
       ? 'credits.upgradeTitleInsufficient'
       : 'credits.upgradeTitleManual';
+  const leadKey =
+    reason === 'insufficient'
+      ? 'credits.upgradeLeadInsufficient'
+      : 'credits.upgradeLeadManual';
+  const balanceLabel =
+    reason === 'insufficient'
+      ? t('credits.zeroBalance')
+      : balance === null
+        ? t('credits.balanceUnavailable')
+        : t('credits.currentBalance', { count: balance });
 
   return (
     <div className="credits-overlay" onClick={handleOverlayClick}>
@@ -115,14 +125,14 @@ function UpgradeDialogContent({ reason }: { reason: UpgradeReason }) {
             {t(titleKey)}
           </h2>
           <p id="upgrade-dialog-lead" className="credits-dialog-lead">
-            {t('credits.upgradeLead')}
+            {t(leadKey)}
           </p>
         </div>
 
         <ul className="credits-facts" aria-label={t('credits.plansTitle')}>
           <li className="credits-fact credits-fact-balance">
             <span className="credits-fact-icon" aria-hidden="true">◈</span>
-            <span>{t('credits.zeroBalance')}</span>
+            <span>{balanceLabel}</span>
           </li>
           <li className="credits-fact">
             <span className="credits-fact-dot" aria-hidden="true" />

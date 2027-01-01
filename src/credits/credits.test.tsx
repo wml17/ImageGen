@@ -43,6 +43,12 @@ function CreditProbe() {
       <button type="button" onClick={() => credits.syncBalance(7)}>
         set-seven
       </button>
+      <button type="button" onClick={() => credits.syncBalance(4)}>
+        set-four
+      </button>
+      <button type="button" onClick={() => void credits.refresh()}>
+        refresh-balance
+      </button>
     </div>
   );
 }
@@ -103,7 +109,9 @@ describe('credits balance and upgrade dialog', () => {
     await user.click(badge);
 
     const dialog = screen.getByRole('dialog', { name: '为下一张画面补充灵感' });
-    expect(dialog).toHaveTextContent('当前余额：0 积分');
+    expect(dialog).toHaveTextContent('当前余额：5 积分');
+    expect(dialog).toHaveTextContent('升级方案正在准备中，你仍可继续查看历史作品。');
+    expect(dialog).not.toHaveTextContent('已经用完');
     expect(dialog).toHaveTextContent('每生成一张图片消耗 1 积分');
     expect(dialog).toHaveTextContent('生成失败会自动退回 1 积分');
     expect(dialog).toHaveTextContent('轻量补充包');
@@ -254,6 +262,34 @@ describe('credits balance and upgrade dialog', () => {
     expect(screen.getByTestId('credit-balance')).toHaveTextContent('7');
 
     await user.click(screen.getByRole('button', { name: 'open-insufficient' }));
-    expect(screen.getByRole('dialog', { name: '这次的灵感，先记下来' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '这次的灵感，先记下来' });
+    expect(dialog).toHaveTextContent('你的积分已经用完');
+    expect(dialog).toHaveTextContent('当前余额：0 积分');
+  });
+
+  it('a newer synced balance is not overwritten by an older in-flight refresh', async () => {
+    const user = userEvent.setup();
+    renderProbe();
+    await waitFor(() =>
+      expect(screen.getByTestId('credit-balance')).toHaveTextContent('5'),
+    );
+
+    let resolveRefresh: ((value: number) => void) | undefined;
+    getCreditBalanceMock.mockImplementationOnce(
+      () =>
+        new Promise<number>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'refresh-balance' }));
+    await waitFor(() => expect(getCreditBalanceMock).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole('button', { name: 'set-four' }));
+    expect(screen.getByTestId('credit-balance')).toHaveTextContent('4');
+
+    await act(async () => {
+      resolveRefresh?.(99);
+    });
+    expect(screen.getByTestId('credit-balance')).toHaveTextContent('4');
   });
 });

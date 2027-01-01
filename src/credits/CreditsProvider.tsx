@@ -62,6 +62,7 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
 
   const syncBalance = useCallback((value: number) => {
     if (!isValidBalance(value)) return;
+    requestIdRef.current += 1;
     setBalance(value);
     setLoading(false);
   }, []);

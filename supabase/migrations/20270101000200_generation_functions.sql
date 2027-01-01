@@ -31,10 +31,6 @@ begin
     return jsonb_build_object('ok', false, 'error_code', 'INVALID_ARGUMENT');
   end if;
 
-  if coalesce(trim(p_input->>'subject'), '') = '' then
-    return jsonb_build_object('ok', false, 'error_code', 'INVALID_ARGUMENT');
-  end if;
-
   -- The account row lock serializes all generations for one user, which also
   -- closes the race where two identical request IDs arrive at the same time.
   select * into v_account
@@ -66,6 +62,13 @@ begin
       'replayed', true,
       'record', to_jsonb(v_existing)
     );
+  end if;
+
+  -- Validate the new-task payload only after the idempotent replay path. A
+  -- retry is identified by its request fingerprint; the replay body itself
+  -- need not be revalidated or charged again.
+  if coalesce(trim(p_input->>'subject'), '') = '' then
+    return jsonb_build_object('ok', false, 'error_code', 'INVALID_ARGUMENT');
   end if;
 
   if v_account.balance < 1 then

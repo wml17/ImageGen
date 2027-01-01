@@ -1,9 +1,10 @@
 -- Task 5: credit reservation, idempotent replay, claiming, success
--- finalization and failure refund. Each transaction rolls back, so every
--- block starts from a clean migrated database.
+-- finalization and failure refund. The whole file is one transaction so
+-- pgTAP observes one plan and one finish; all rolled-back fixtures use
+-- distinct users and request IDs.
 
 begin;
-select plan(12);
+select plan(29);
 
 insert into auth.users(
   id, instance_id, aud, role, email, encrypted_password,
@@ -151,12 +152,6 @@ select is(
   '重复退款不增加余额'
 );
 
-select * from finish();
-rollback;
-
-begin;
-select plan(7);
-
 insert into auth.users(
   id, instance_id, aud, role, email, encrypted_password,
   email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
@@ -242,12 +237,6 @@ select is(
   '余额不足不创建任务'
 );
 
-select * from finish();
-rollback;
-
-begin;
-select plan(3);
-
 insert into auth.users(
   id, instance_id, aud, role, email, encrypted_password,
   email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
@@ -297,12 +286,6 @@ select is(
   '冲突不创建任务'
 );
 
-select * from finish();
-rollback;
-
-begin;
-select plan(7);
-
 insert into auth.users(
   id, instance_id, aud, role, email, encrypted_password,
   email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
@@ -336,6 +319,7 @@ select throws_ok(
     (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004'),
     'u4/g.svg', 'image/svg+xml', 1024, 1024, 'mock:g')$$,
   'P0001',
+  'INVALID_STATE_TRANSITION',
   '未领取的 pending 任务不能直接成功'
 );
 
@@ -376,6 +360,7 @@ select throws_ok(
     (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004'),
     'LATE_FAILURE')$$,
   'P0001',
+  'INVALID_STATE_TRANSITION',
   '已成功任务不能退款'
 );
 

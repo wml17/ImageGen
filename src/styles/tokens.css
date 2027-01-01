@@ -52,6 +52,8 @@
   --ink-border: var(--color-border);
   --ink-text: var(--color-text);
   --ink-text-soft: var(--color-text-muted);
+  --ink-text-inverse: var(--color-text-inverse);
   --ink-accent: var(--color-accent);
   --ink-accent-warm: var(--color-accent-warm);
+  --ink-border-strong: var(--color-border-strong);
 }

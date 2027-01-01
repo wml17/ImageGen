@@ -1,0 +1,138 @@
+import type {
+  FieldName,
+  GenerationInput,
+  ValidationErrorCode,
+} from '../../supabase/functions/_shared/prompt-core/index.ts';
+import type { GenerateResponse, GenerationResult } from '../lib/types';
+
+export type StudioTaskPhase = 'idle' | 'submitting' | 'polling' | 'succeeded' | 'failed';
+
+export interface StudioTask {
+  phase: StudioTaskPhase;
+  requestId: string | null;
+  generationId: string | null;
+  prompt: string | null;
+  result: GenerationResult | null;
+  errorCode: string | null;
+}
+
+export interface StudioState {
+  input: GenerationInput;
+  task: StudioTask;
+  errors: Partial<Record<FieldName, ValidationErrorCode>>;
+}
+
+export type StudioAction =
+  | { type: 'SET_FIELD'; field: keyof GenerationInput; value: string }
+  | { type: 'REPLACE_INPUT'; input: GenerationInput }
+  | { type: 'SET_ERRORS'; errors: Partial<Record<FieldName, ValidationErrorCode>> }
+  | { type: 'SUBMIT_STARTED'; requestId: string }
+  | { type: 'POLL_STARTED'; generationId: string; prompt: string | null }
+  | { type: 'SUCCEEDED'; response: GenerateResponse }
+  | { type: 'FAILED'; code: string; terminal: boolean }
+  | { type: 'RESET_TASK' };
+
+const IDLE_TASK: StudioTask = {
+  phase: 'idle',
+  requestId: null,
+  generationId: null,
+  prompt: null,
+  result: null,
+  errorCode: null,
+};
+
+export function createInitialStudioState(input: GenerationInput): StudioState {
+  return {
+    input,
+    task: IDLE_TASK,
+    errors: {},
+  };
+}
+
+function clearFieldError(
+  errors: Partial<Record<FieldName, ValidationErrorCode>>,
+  field: FieldName,
+): Partial<Record<FieldName, ValidationErrorCode>> {
+  if (!(field in errors)) return errors;
+  const next = { ...errors };
+  delete next[field];
+  return next;
+}
+
+export function studioReducer(state: StudioState, action: StudioAction): StudioState {
+  switch (action.type) {
+    case 'SET_FIELD':
+      return {
+        ...state,
+        input: { ...state.input, [action.field]: action.value },
+        errors: clearFieldError(state.errors, action.field),
+      };
+
+    case 'REPLACE_INPUT':
+      return {
+        ...state,
+        input: action.input,
+        errors: {},
+      };
+
+    case 'SET_ERRORS':
+      return { ...state, errors: action.errors };
+
+    case 'SUBMIT_STARTED':
+      return {
+        ...state,
+        errors: {},
+        task: {
+          phase: 'submitting',
+          requestId: action.requestId,
+          generationId: null,
+          prompt: null,
+          result: null,
+          errorCode: null,
+        },
+      };
+
+    case 'POLL_STARTED':
+      return {
+        ...state,
+        task: {
+          ...state.task,
+          phase: 'polling',
+          generationId: action.generationId,
+          prompt: action.prompt ?? state.task.prompt,
+        },
+      };
+
+    case 'SUCCEEDED':
+      return {
+        ...state,
+        task: {
+          phase: 'succeeded',
+          requestId: null,
+          generationId: action.response.generationId ?? state.task.generationId,
+          prompt: action.response.prompt ?? state.task.prompt,
+          result: action.response.result ?? null,
+          errorCode: null,
+        },
+      };
+
+    case 'FAILED':
+      return {
+        ...state,
+        task: {
+          phase: 'failed',
+          requestId: action.terminal ? null : state.task.requestId,
+          generationId: action.terminal ? null : state.task.generationId,
+          prompt: action.terminal ? null : state.task.prompt,
+          result: null,
+          errorCode: action.code,
+        },
+      };
+
+    case 'RESET_TASK':
+      return { ...state, task: IDLE_TASK };
+
+    default:
+      return state;
+  }
+}

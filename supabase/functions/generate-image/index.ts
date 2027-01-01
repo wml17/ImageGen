@@ -1,13 +1,21 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { handleGenerateRequest } from '../_shared/generation-service.ts';
 import { corsHeaders, json, optionsResponse } from '../_shared/http.ts';
-import { mockProvider } from '../_shared/provider.ts';
+import { mockProvider, ProviderError, type ImageProvider } from '../_shared/provider.ts';
 import {
   SupabaseGenerationRepository,
   SupabaseImageStorage,
 } from '../_shared/supabase-repository.ts';
+import { shouldInjectTestFailure, TEST_FAILURE_HEADER } from '../_shared/test-failure.ts';
 
 const ORIGINS = Deno.env.get('APP_ORIGINS') ?? 'http://127.0.0.1:4173';
+
+const injectedFailureProvider: ImageProvider = {
+  mode: 'mock',
+  async generate() {
+    throw new ProviderError('TEST_FAILURE', false);
+  },
+};
 
 Deno.serve(async (request) => {
   const cors = corsHeaders(request, ORIGINS);
@@ -46,10 +54,17 @@ Deno.serve(async (request) => {
     }
 
     const body = await request.json();
+    const injectTestFailure = shouldInjectTestFailure(
+      Deno.env.get('ALLOW_TEST_FAILURE'),
+      request.headers.get(TEST_FAILURE_HEADER),
+    );
     const response = await handleGenerateRequest(body, authData.user.id, {
       repo: new SupabaseGenerationRepository(serviceClient),
       storage: new SupabaseImageStorage(serviceClient),
-      providers: { mock: mockProvider, live: null },
+      providers: {
+        mock: injectTestFailure ? injectedFailureProvider : mockProvider,
+        live: null,
+      },
       sleep: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
     return json(response.body, response.status, cors);

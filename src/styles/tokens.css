@@ -47,4 +47,11 @@
   --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
   --focus-ring-width: 2px;
   --focus-ring-offset: 3px;
+  --ink-bg: var(--color-bg);
+  --ink-panel: var(--color-surface);
+  --ink-border: var(--color-border);
+  --ink-text: var(--color-text);
+  --ink-text-soft: var(--color-text-muted);
+  --ink-accent: var(--color-accent);
+  --ink-accent-warm: var(--color-accent-warm);
 }

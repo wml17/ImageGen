@@ -1,0 +1,139 @@
+.app-shell {
+  min-height: 100vh;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 20;
+  padding: 10px 14px;
+  background: var(--ink-accent);
+  color: #13140f;
+  border-radius: 6px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 64px;
+  padding: 0 clamp(16px, 4vw, 48px);
+  border-bottom: 1px solid var(--ink-border);
+  background: rgba(12, 13, 11, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-text);
+  text-decoration: none;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.brand-mark {
+  width: 14px;
+  height: 14px;
+  background: var(--ink-accent);
+  transform: rotate(45deg);
+  border-radius: 2px;
+  box-shadow: 0 0 18px rgba(209, 255, 87, 0.45);
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-nav a,
+.app-nav button {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-text-soft);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.app-nav a:hover,
+.app-nav button:hover {
+  color: var(--ink-text);
+  background: rgba(244, 238, 223, 0.06);
+}
+
+.app-nav a.active {
+  color: var(--ink-accent);
+}
+
+.app-nav .nav-action {
+  margin-left: 8px;
+  border: 1px solid var(--ink-border);
+}
+
+.menu-button {
+  display: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ink-border);
+  border-radius: 8px;
+  background: transparent;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.menu-button span {
+  width: 18px;
+  height: 2px;
+  background: var(--ink-text);
+}
+
+@media (max-width: 720px) {
+  .menu-button {
+    display: flex;
+  }
+
+  .app-nav {
+    display: none;
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: calc(100% + 8px);
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    border: 1px solid var(--ink-border);
+    border-radius: 12px;
+    background: #171814;
+  }
+
+  .app-nav.is-open {
+    display: flex;
+  }
+
+  .app-nav a,
+  .app-nav button {
+    justify-content: flex-start;
+  }
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { CreditBadge } from '../credits/CreditBadge';
+import { Logo } from '../components/Logo';
 import { useI18n } from '../i18n/I18nProvider';
 import './app.css';
 
@@ -17,8 +18,7 @@ export function AppShell() {
       </a>
       <header className="app-header">
         <NavLink className="brand" to="/" aria-label={t('brand.name')}>
-          <span className="brand-mark" aria-hidden="true" />
-          <span>{t('brand.name')}</span>
+          <Logo decorative />
         </NavLink>
 
         <button

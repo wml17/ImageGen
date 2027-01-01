@@ -300,6 +300,88 @@ select is(
 select * from finish();
 rollback;
 
+begin;
+select plan(7);
+
+insert into auth.users(
+  id, instance_id, aud, role, email, encrypted_password,
+  email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+  created_at, updated_at
+) values (
+  '00000000-0000-0000-0000-000000000004',
+  '00000000-0000-0000-0000-000000000000',
+  'authenticated',
+  'authenticated',
+  'credit-finalize@example.invalid',
+  'not-a-real-password-hash',
+  now(),
+  '{}',
+  '{}',
+  now(),
+  now()
+);
+
+select lives_ok(
+  $$select public.reserve_generation(
+    '00000000-0000-0000-0000-000000000004',
+    '40000000-0000-0000-0000-000000000001',
+    'fp-4',
+    '{"imageType":"marketing_poster","ratio":"1:1","style":"auto","scene":"auto","whitespace":"none","subject":"成功登记","supplement":""}'::jsonb,
+    'p', 'zh', '2027-01-01.1', 'mock')$$,
+  '成功登记前置预留成功'
+);
+
+select throws_ok(
+  $$select public.finalize_generation_success(
+    (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004'),
+    'u4/g.svg', 'image/svg+xml', 1024, 1024, 'mock:g')$$,
+  'P0001',
+  '未领取的 pending 任务不能直接成功'
+);
+
+select lives_ok(
+  $$select public.claim_generation(
+    (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004'),
+    120)$$,
+  '成功前先领取'
+);
+
+select is(
+  (public.finalize_generation_success(
+    (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004'),
+    'u4/g.svg', 'image/svg+xml', 1024, 1024, 'mock:g'
+  ))->>'status',
+  'succeeded',
+  '领取后成功登记'
+);
+
+select is(
+  (public.finalize_generation_success(
+    (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004'),
+    'u4/g.svg', 'image/svg+xml', 1024, 1024, 'mock:g'
+  ))->>'status',
+  'succeeded',
+  '相同结果重复成功登记幂等'
+);
+
+select is(
+  (select count(*)::int from public.credit_ledger
+   where generation_id = (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004')),
+  1,
+  '成功登记不新增积分流水'
+);
+
+select throws_ok(
+  $$select public.fail_and_refund_generation(
+    (select id from public.generations where user_id = '00000000-0000-0000-0000-000000000004'),
+    'LATE_FAILURE')$$,
+  'P0001',
+  '已成功任务不能退款'
+);
+
+select * from finish();
+rollback;
+
 -- Concurrency note: reserve_generation holds each user's credit_accounts row
 -- with FOR UPDATE before checking balance and inserting, so two concurrent
 -- reservations competing for one remaining credit serialize on that row and

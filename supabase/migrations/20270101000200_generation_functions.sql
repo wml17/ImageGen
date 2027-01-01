@@ -16,7 +16,6 @@ declare
   v_account public.credit_accounts%rowtype;
   v_existing public.generations%rowtype;
   v_generation public.generations%rowtype;
-  v_id uuid;
   v_balance integer;
 begin
   if p_user_id is null
@@ -251,7 +250,10 @@ begin
   end if;
 
   if v_generation.status = 'succeeded' then
-    if v_generation.result_path = p_result_path then
+    if v_generation.result_path = p_result_path
+       and v_generation.result_mime = p_result_mime
+       and v_generation.result_width = p_result_width
+       and v_generation.result_height = p_result_height then
       select balance into v_balance
       from public.credit_accounts
       where user_id = v_generation.user_id;
@@ -270,7 +272,7 @@ begin
     raise exception 'INVALID_STATE_TRANSITION' using errcode = 'P0001';
   end if;
 
-  if v_generation.status not in ('pending', 'processing') then
+  if v_generation.status <> 'processing' then
     raise exception 'INVALID_STATE_TRANSITION' using errcode = 'P0001';
   end if;
 
